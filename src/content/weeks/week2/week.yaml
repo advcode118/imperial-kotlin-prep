@@ -122,13 +122,12 @@ groups:
       - classes-deeper
       - chars-and-coordinates
       - arrays-and-grids
-      # Not yet written (the loader fails on a missing lesson file). Uncomment each as it is added:
-      # - mutable-collections
-      # - collection-pipelines
-      # - strings-building-parsing
-      # - interfaces-and-players
-      # - io-and-main
-      # - testing-state
+      - mutable-collections
+      - collection-pipelines
+      - strings-building-parsing
+      - interfaces-and-players
+      - io-and-main
+      - testing-state
   - id: ppt-skills
     title: PPT skills
     blurb: "The moves the exercise asks for, each worked through in a different game."

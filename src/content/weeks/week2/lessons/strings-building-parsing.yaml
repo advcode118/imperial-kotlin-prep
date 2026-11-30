@@ -1,0 +1,167 @@
+title: "Strings: building and parsing"
+summary: "Drawing a grid with `buildString`, `appendLine`, `joinToString` and `padStart`; parsing typed commands with `length`, `startsWith`, `split`, `toIntOrNull` and a simple `Regex`, returning `null` for bad input."
+blocks:
+  - prose: |
+      A game talks to people (and to other programs) in text, in both directions. Going out, the board has
+      to be drawn as text, usually with row and column labels, and a test will compare it character for
+      character. Coming in, a move typed as text has to be turned into a value, and anything malformed has
+      to be rejected rather than crash the program.
+
+      ## Building text
+
+      `buildString { ... }` gives you a `StringBuilder` to add to and returns the finished `String`.
+      Inside it, `append(x)` adds text and `appendLine(x)` adds text followed by a newline.
+      `joinToString(separator)` turns a row into one string, and `padStart(n)` pads a string on the left
+      to width `n`, which keeps labels lined up once numbers reach two digits.
+  - example:
+      title: Drawing a cinema seat map
+      code: |
+        fun render(seats: Array<Array<Boolean>>): String = buildString {
+            val cols = seats[0].size
+            append("   ")
+            appendLine((1..cols).joinToString(" "))
+            for (r in seats.indices.reversed()) {
+                val label = ('A' + r).toString()
+                append(label.padStart(2))
+                append(' ')
+                appendLine(seats[r].joinToString(" ") { if (it) "#" else "." })
+            }
+        }
+
+        fun main() {
+            val seats = Array(3) { Array(5) { false } }
+            seats[0][2] = true
+            seats[2][0] = true
+            seats[2][1] = true
+            print(render(seats))
+            println("7".padStart(3, '0'))
+            println("|" + "ab".padEnd(4) + "|")
+        }
+  - prose: |
+      Two details matter when a test compares your output. Here row `C` is printed first because
+      `indices.reversed()` walks the rows from the top down, which is how boards are usually shown with
+      the first row at the bottom. And every line, including the last, ends in a newline because of
+      `appendLine`: whether the expected text has that final newline is exactly the kind of thing to check
+      against the spec's examples.
+
+      ## Parsing text
+
+      Parsing is the reverse: take a string that may be anything and either produce a value or say no.
+      In Kotlin "no" is usually `null`, so a parser has a nullable return type, such as `Command?`.
+      Check the cheap things first (`length`, `startsWith`, `isEmpty`), split the rest into pieces,
+      convert numbers with `toIntOrNull()` (which gives `null` instead of throwing), and reach for
+      `when` to choose between the forms you accept.
+  - example:
+      title: Parsing a lift's commands
+      code: |
+        sealed interface Command
+        data class GoTo(val floor: Int) : Command
+        data object Stop : Command
+        data class Hold(val seconds: Int) : Command
+
+        fun parse(line: String): Command? {
+            val parts = line.trim().lowercase().split(" ").filter { it.isNotEmpty() }
+            return when {
+                parts.isEmpty() -> null
+                parts == listOf("stop") -> Stop
+                parts.size == 2 && parts[0] == "go" -> {
+                    val floor = parts[1].toIntOrNull() ?: return null
+                    if (floor in 0..9) GoTo(floor) else null
+                }
+                parts.size == 2 && parts[0] == "hold" && parts[1].endsWith("s") ->
+                    parts[1].dropLast(1).toIntOrNull()?.let { Hold(it) }
+                else -> null
+            }
+        }
+
+        fun main() {
+            for (line in listOf("go 3", "  GO   7 ", "stop", "go ten", "go 12", "hold 30s", "hold 30", "")) {
+                println("\"$line\" -> ${parse(line)}")
+            }
+        }
+  - prose: |
+      `sealed interface` just says "a `Command` is one of these three kinds"; it works like a Haskell
+      sum type, and you will meet it properly in later weeks. The important habit is in `parse`: every
+      way the input can be wrong leads to `null`, and nothing can throw. `?: return null` is the short
+      way to give up early from inside an expression.
+
+      ## A simple `Regex`
+
+      When the input has a fixed shape, such as "a letter, a digit, a dash, a letter, a digit", a regular
+      expression describes it in one line. `Regex("...").matchEntire(s)` returns `null` unless the
+      *whole* string matches, and the parts in round brackets (*groups*) can be destructured. Keep
+      patterns simple: a character class like `[a-h]` for one letter, `[1-8]` for one digit.
+  - example:
+      title: Train journeys such as "B2-D4"
+      code: |
+        data class Journey(val fromZone: Char, val fromStop: Int, val toZone: Char, val toStop: Int)
+
+        val pattern = Regex("([A-E])([1-9])-([A-E])([1-9])")
+
+        fun parseJourney(s: String): Journey? {
+            val match = pattern.matchEntire(s.trim()) ?: return null
+            val (fz, fs, tz, ts) = match.destructured
+            return Journey(fz[0], fs.toInt(), tz[0], ts.toInt())
+        }
+
+        fun main() {
+            println(parseJourney("B2-D4"))
+            println(parseJourney(" A1-A9 "))
+            println(parseJourney("B2-D4x"))
+            println(parseJourney("F2-D4"))
+            println(parseJourney("B2D4"))
+        }
+  - prose: |
+      After a successful match, `fs.toInt()` cannot fail: the pattern has already guaranteed a digit. That
+      is the pay-off of checking the shape first. Even so, a parser for game moves usually has a second
+      stage: the text can be well-formed but describe a move that is not legal right now. A common
+      design is to parse the text into a candidate and then look for it among the legal moves, returning
+      `null` if it is not there. In previous years' version of the exercise moves were written in a short
+      chess-like notation; check the 2026 spec on Scientia for the exact format your game must accept.
+  - haskell: |
+      | Haskell | Kotlin |
+      | --- | --- |
+      | `unlines (map showRow rows)` | `buildString { for (r in rows) appendLine(showRow(r)) }` |
+      | `intercalate ", " xs` | `xs.joinToString(", ")` |
+      | `words s` | `s.split(" ").filter { it.isNotEmpty() }` (or split on `Regex("\\s+")`) |
+      | `readMaybe s :: Maybe Int` | `s.toIntOrNull()` |
+      | `parse :: String -> Maybe Command` | `fun parse(s: String): Command?` |
+      | a `do` block in `Maybe` | `?: return null` after each step |
+  - check:
+      id: strings-building-parsing-c1
+      type: predict
+      title: Build, pad, parse
+      prompt: "A labelled row, then some parsing."
+      code: |
+        fun main() {
+            val s = buildString {
+                append("[" + "9".padStart(2) + "]")
+                appendLine(listOf("x", ".", "o").joinToString(""))
+                append("end")
+            }
+            println(s)
+            println("12".toIntOrNull()?.plus(1))
+            println("1two".toIntOrNull())
+            println(Regex("([a-c])([0-9])").matchEntire("b7")?.destructured?.component2())
+            println(Regex("([a-c])([0-9])").matchEntire("b77"))
+        }
+      expected: |
+        [ 9]x.o
+        end
+        13
+        null
+        7
+        null
+      explanation: "`padStart(2)` turns `\"9\"` into `\" 9\"`; `appendLine` ends the first line, and `\"end\"` has no newline until `println` adds one. `\"12\"` parses and becomes 13; `\"1two\"` does not parse. The second group of `\"b7\"` is `\"7\"`. `matchEntire` needs the *whole* string to match, so `\"b77\"` gives `null`."
+  - check:
+      id: strings-building-parsing-c2
+      type: mc
+      title: A parser that never crashes
+      prompt: "`parseRow(s: String): Int?` should turn `\"r3\"` into `3`, and return `null` for anything else (including `\"\"`, `\"r\"`, `\"rx\"`). Which body is correct?"
+      options:
+        - "`if (s.startsWith(\"r\")) s.drop(1).toIntOrNull() else null`"
+        - "`if (s[0] == 'r') s.drop(1).toIntOrNull() else null`"
+        - "`if (s.startsWith(\"r\")) s.drop(1).toInt() else null`"
+        - "`s.drop(1).toIntOrNull()`"
+      answer: 0
+      explanation: "`startsWith` is safe on the empty string, and `toIntOrNull` turns `\"\"` and `\"x\"` into `null`. `s[0]` throws on `\"\"`; `toInt()` throws on `\"x\"`; and the last accepts `\"q3\"` because it never checks the first letter."

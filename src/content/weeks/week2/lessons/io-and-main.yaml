@@ -1,0 +1,168 @@
+title: Input, output and main
+summary: "`main(args)`, `readln()` and `readlnOrNull()`, `println`; a read–act–print game loop written so its logic can be tested without a keyboard."
+blocks:
+  - prose: |
+      So far every program has been a `main` that prints. A game that someone (or some program) plays
+      has to *read* as well. Kotlin's console input is small:
+
+      - `readln()` reads one line from standard input and returns it as a `String`, without the newline.
+        If input has ended, it throws.
+      - `readlnOrNull()` does the same but returns `null` when input has ended, which makes it the safe
+        choice for a loop that should stop when the input stops.
+      - `println(x)` writes a line; `print(x)` writes without a newline.
+
+      A typical loop:
+
+      ```kotlin
+      fun main() {
+          while (true) {
+              val line = readlnOrNull() ?: break   // input finished
+              if (line == "quit") break
+              println("You said: $line")
+          }
+      }
+      ```
+
+      You may also see `readLine()` in older code: it is the older name for `readlnOrNull()`.
+
+      The runnable examples on this site run on a server with no keyboard attached, so standard input is
+      always empty. That is a useful constraint, because it forces the design described below.
+
+      ## `main(args)`
+
+      `main` can take the command-line arguments as `args: Array<String>`. When you run a program from
+      IntelliJ or here, there are usually none, so code that reads `args[0]` needs a fallback.
+  - example:
+      title: Arguments with a fallback
+      code: |
+        fun main(args: Array<String>) {
+            println("Got ${args.size} argument(s)")
+            val size = args.getOrNull(0)?.toIntOrNull() ?: 3
+            println("Board size $size")
+            println(args.joinToString(prefix = "[", postfix = "]"))
+        }
+  - prose: |
+      ## Keep the loop testable
+
+      If the rules of the game are tangled up with `readln` and `println`, the only way to test them is
+      to type at the keyboard. The fix is to separate three things:
+
+      1. **The logic**: a class or function that takes one input line and the current state, and returns
+         the new state and what to say. No reading or printing.
+      2. **The loop**: takes the input lines from somewhere and collects the output somewhere.
+      3. **`main`**: the only place that knows about the real console. It is a few lines long.
+
+      Below, a number-guessing game is played by a function that takes its input as a `List<String>` and
+      returns everything it would have printed. A test, or this example, can feed it any lines it likes.
+  - example:
+      title: A guessing game with no keyboard
+      code: |
+        class Guessing(private val secret: Int) {
+            var guesses = 0
+                private set
+            var finished = false
+                private set
+
+            fun respond(line: String): String {
+                val guess = line.trim().toIntOrNull() ?: return "Please type a whole number."
+                guesses++
+                return when {
+                    guess < secret -> "Higher."
+                    guess > secret -> "Lower."
+                    else -> {
+                        finished = true
+                        "Correct in $guesses!"
+                    }
+                }
+            }
+        }
+
+        fun playLines(game: Guessing, lines: List<String>): List<String> {
+            val out = mutableListOf("Guess my number (1-100).")
+            for (line in lines) {
+                out.add("> $line")
+                out.add(game.respond(line))
+                if (game.finished) return out
+            }
+            out.add("Out of input.")
+            return out
+        }
+
+        fun main() {
+            playLines(Guessing(37), listOf("50", "twenty", "25", "37", "40")).forEach(::println)
+            println("---")
+            playLines(Guessing(5), listOf("1")).forEach(::println)
+        }
+  - prose: |
+      The real `main` then reads from the console and does nothing else of interest:
+
+      ```kotlin
+      fun main() {
+          val game = Guessing(kotlin.random.Random.nextInt(1, 101))
+          println("Guess my number (1-100).")
+          while (!game.finished) {
+              val line = readlnOrNull() ?: break
+              println(game.respond(line))
+          }
+      }
+      ```
+
+      An alternative to a `List<String>` is to pass the loop a function to read with, such as
+      `read: () -> String?`: the real program passes `::readlnOrNull` and a test passes a function that
+      hands out prepared lines. Either way, everything worth testing is outside `main`.
+
+      In previous years' version of the exercise, `main` was also how a tournament program talked to
+      your player: it sent the game's set-up and the opponent's moves as lines on standard input and read
+      your moves from standard output. If that is still the case, printing anything extra (debugging
+      output, prompts) can confuse it. Check the 2026 spec on Scientia for the exact protocol.
+  - haskell: |
+      | Haskell | Kotlin |
+      | --- | --- |
+      | `getLine :: IO String` | `readln(): String` |
+      | `isEOF`, then `getLine` | `readlnOrNull()` returning `null` at end |
+      | `putStrLn` | `println` |
+      | `getArgs` | `main(args: Array<String>)` |
+      | pure logic, thin `IO` wrapper | the same habit, by choice: Kotlin does not enforce it |
+      | `interact :: (String -> String) -> IO ()` | a function from input lines to output lines, like `playLines` |
+  - check:
+      id: io-and-main-c1
+      type: predict
+      title: A loop fed from a list
+      prompt: "The `read` function stands in for `readlnOrNull()`."
+      code: |
+        fun loop(read: () -> String?): List<String> {
+            val out = mutableListOf<String>()
+            var total = 0
+            while (true) {
+                val line = read() ?: break
+                val n = line.toIntOrNull() ?: continue
+                total += n
+                out.add("total $total")
+                if (total > 10) break
+            }
+            return out
+        }
+
+        fun main() {
+            val input = listOf("4", "x", "5", "3", "8").iterator()
+            println(loop { if (input.hasNext()) input.next() else null })
+            println(loop { null })
+            println(input.next())
+        }
+      expected: |
+        [total 4, total 9, total 12]
+        []
+        8
+      explanation: "`\"x\"` is skipped by `continue`. After 4, 5 and 3 the total is 12, so the loop stops before reading `\"8\"`. The second loop gets `null` at once, as if input had ended. The iterator still has `\"8\"` waiting."
+  - check:
+      id: io-and-main-c2
+      type: mc
+      title: Reading until the end
+      prompt: "A program should read lines until standard input ends, then print how many it read. Which loop does that without crashing?"
+      options:
+        - "`while (true) { val l = readlnOrNull() ?: break; count++ }`"
+        - "`while (true) { val l = readln(); count++ }`"
+        - "`while (readln() != null) count++`"
+        - "`for (i in 1..100) { readln(); count++ }`"
+      answer: 0
+      explanation: "`readlnOrNull()` returns `null` at the end of input, and `?: break` leaves the loop. `readln()` throws at the end of input instead, so the second and fourth crash (the fourth also assumes exactly 100 lines); and since `readln()` never returns `null`, the third has the same problem."
