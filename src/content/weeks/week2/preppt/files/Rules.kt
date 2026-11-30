@@ -11,6 +11,6 @@ const val CONNECT = 4
 
 /**
  * One place on the board. Both numbers count from 0: row 0 is the bottom row and column 0 is the
- * left-hand column, so the square written "a1" is Slot(0, 0) and "g6" is Slot(5, 6).
+ * left-hand column, so the slot written "a1" is Slot(0, 0) and "g6" is Slot(5, 6).
  */
 data class Slot(val row: Int, val column: Int)

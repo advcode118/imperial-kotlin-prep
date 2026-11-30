@@ -20,7 +20,7 @@ fun parseColumn(text: String): Int? = TODO()
 /** 0 -> 'a', 6 -> 'g'. */
 fun columnName(column: Int): Char = TODO()
 
-/** "a1" -> Slot(0, 0), "d3" -> Slot(2, 3). Anything that is not a square on the board gives null. */
+/** "a1" -> Slot(0, 0), "d3" -> Slot(2, 3). Anything that is not a slot on the board gives null. */
 fun parseSlot(text: String): Slot? = TODO()
 
 /** A player drops a disc into a column. */
@@ -28,6 +28,9 @@ data class Move(val disc: Disc, val column: Int) {
     init {
         // Part 1: reject a column that is not on the board.
     }
+
+    /** The move as it is written down: the disc's symbol, then the column letter, as in "Rd". */
+    fun notation(): String = TODO()
 }
 
 // ---------------------------------------------------------------------------
@@ -82,11 +85,11 @@ class Game {
 
     fun parseMove(text: String): Move? = TODO()
 
-    fun apply(move: Move) {
+    fun applyMove(move: Move) {
         TODO()
     }
 
-    fun undo(): Move? = TODO()
+    fun undoMove(): Move? = TODO()
 
     /** Plays one move in each column named, in turn: playAll("dde"). */
     fun playAll(columns: String) {
@@ -105,5 +108,6 @@ class Game {
 //
 // Nothing is provided for these. Add the Player interface, RandomPlayer,
 // GreedyPlayer and playGame() below, using the signatures given in the
-// exercise text.
+// exercise text. RandomPlayer needs `import kotlin.random.Random` as the
+// first line of this file.
 // ---------------------------------------------------------------------------
