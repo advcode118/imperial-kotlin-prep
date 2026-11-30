@@ -1,0 +1,217 @@
+title: Modelling the domain
+summary: "Turning a game description into enums, data classes and classes: which things are values and which hold state."
+blocks:
+  - prose: |
+      The first job in a game exercise is not writing an algorithm. It is reading the description and
+      deciding what types the program needs. A skeleton may hand you some of them, but you still have to
+      understand why each is the kind of type it is, because that decides how you use it.
+
+      We will model a small invented game, **King's Crossing**. Two kings, red and blue, start in opposite
+      corners of a 5×5 board. Some squares are walls. On your turn you move your king one step; you may not
+      move onto a wall or onto the other king. The first king to reach the far corner wins.
+
+      ## Read the description for nouns
+
+      Go through the description and ask of each noun: *is it one of a fixed few? is it a value? or does it
+      change as the game goes on?*
+
+      | Noun | Kind of thing | Kotlin |
+      | --- | --- | --- |
+      | the two sides | one of a fixed few | `enum class Side` |
+      | a square | a value: two equal squares are the same square | `data class Square` |
+      | a move | a value: who, from where, to where | `data class Move` |
+      | the game (kings, walls, whose turn, what has happened) | changes as play goes on | `class Game` |
+
+      A useful rule: if two objects with the same fields should count as *the same thing*, it is a value
+      and a `data class` (or an enum) fits. If the object is *one particular thing* whose fields change over
+      time, it is a plain `class`, with its state kept `private` and changed only through its functions.
+
+      ## The values
+
+      The enum carries behaviour: `opposite()` and a display symbol. The square checks its own invariant in
+      `init`, so an off-board square cannot exist, and offers a parser that returns `null` for bad text
+      instead of throwing. The move is a data class with a custom `toString`.
+  - example:
+      title: Values with invariants and behaviour
+      code: |
+        enum class Side(val symbol: Char) {
+            RED('R'), BLUE('B');
+
+            fun opposite(): Side = when (this) {
+                RED -> BLUE
+                BLUE -> RED
+            }
+        }
+
+        const val SIZE = 5
+
+        data class Square(val col: Int, val row: Int) {
+            init {
+                require(col in 0 until SIZE && row in 0 until SIZE) { "off the board: ($col, $row)" }
+            }
+
+            val name: String get() = "${'a' + col}${row + 1}"
+
+            override fun toString(): String = name
+
+            companion object {
+                // Text from a person or another program: bad input gives null, not an exception.
+                fun parse(text: String): Square? {
+                    if (text.length != 2) return null
+                    val col = text[0] - 'a'
+                    val row = text[1] - '1'
+                    return if (col in 0 until SIZE && row in 0 until SIZE) Square(col, row) else null
+                }
+            }
+        }
+
+        data class Move(val side: Side, val from: Square, val to: Square) {
+            override fun toString(): String = "${side.symbol} $from-$to"
+        }
+
+        fun main() {
+            val b3 = Square.parse("b3")
+            println(b3)
+            println(b3 == Square(1, 2))
+            println(Square.parse("f1"))
+            println(Square.parse("b33"))
+
+            val m = Move(Side.RED, Square(0, 0), Square(1, 1))
+            println(m)
+            println(m.copy(side = Side.RED.opposite()))
+            val (side, _, to) = m
+            println("$side to ${to.name}")
+
+            println(runCatching { Square(5, 0) }.exceptionOrNull()?.message)
+        }
+  - prose: |
+      There are two ways to deal with bad squares, and both appear above on purpose. `Square(5, 0)` is a
+      *programming* error, so `require` throws. `Square.parse("f1")` is *input* that might be wrong, so
+      it returns `null` and lets the caller decide what to do.
+
+      ## The thing with state
+
+      The game holds what changes: where each king is, whose turn it is, and the moves made so far. Its
+      fields are `private` (or have a `private set`), so the only way to change the game is through `play`.
+      That is what lets the class keep its own data consistent: every move updates the king, the history
+      and the turn together. This version does not check that a move is legal yet; that is the next
+      lesson.
+
+      There is also a choice about storage. A board game is often stored as a grid, an
+      `Array<Array<T?>>` with `null` for an empty square. With only two pieces here, a map from side to
+      square is simpler, and the walls are a set. Either is fine; choose whatever makes the common
+      questions ("what is on this square?", "where are my pieces?") easy.
+  - example:
+      title: A class for the changing state
+      code: |
+        enum class Side(val symbol: Char) {
+            RED('R'), BLUE('B');
+            fun opposite(): Side = when (this) { RED -> BLUE; BLUE -> RED }
+        }
+
+        data class Square(val col: Int, val row: Int)
+        data class Move(val side: Side, val from: Square, val to: Square)
+
+        class Game(private val size: Int, private val walls: Set<Square>) {
+            private val kings = mutableMapOf(Side.RED to Square(0, 0), Side.BLUE to Square(size - 1, size - 1))
+            private val history = mutableListOf<Move>()
+            var toPlay: Side = Side.RED
+                private set
+
+            val moveCount: Int get() = history.size
+
+            fun kingOf(side: Side): Square = kings.getValue(side)
+
+            fun play(to: Square) {
+                val move = Move(toPlay, kingOf(toPlay), to)
+                kings[toPlay] = to
+                history.add(move)
+                toPlay = toPlay.opposite()
+            }
+
+            override fun toString(): String = buildString {
+                for (row in size - 1 downTo 0) {
+                    for (col in 0 until size) {
+                        val square = Square(col, row)
+                        val symbol = when (square) {
+                            in walls -> '#'
+                            kings[Side.RED] -> Side.RED.symbol
+                            kings[Side.BLUE] -> Side.BLUE.symbol
+                            else -> '.'
+                        }
+                        append(symbol)
+                    }
+                    appendLine()
+                }
+            }
+        }
+
+        fun main() {
+            val game = Game(5, setOf(Square(2, 1), Square(2, 2), Square(2, 3)))
+            print(game)
+            game.play(Square(1, 1))
+            game.play(Square(3, 3))
+            println("${game.moveCount} moves, ${game.toPlay} to play")
+            print(game)
+        }
+  - note:
+      title: The skeleton decides the names
+      md: |
+        In previous years' version of the exercise, the skeleton already declared most of these types:
+        an enum for the two colours, a position type, an enum of move kinds and a move data class, then a
+        board, a game and a player. Your job was mostly to fill them in. Check the 2026 skeleton and spec on
+        Scientia; use its names exactly, because the tests will.
+  - haskell: |
+      The same split exists in Haskell, but there everything is a value: a game "changing" means a new game.
+
+      | Haskell | Kotlin |
+      | --- | --- |
+      | `data Side = Red \| Blue deriving (Eq, Show)` | `enum class Side { RED, BLUE }` |
+      | `data Square = Square Int Int deriving (Eq, Show)` | `data class Square(val col: Int, val row: Int)` |
+      | a smart constructor returning `Maybe Square` | `Square.parse(text): Square?` |
+      | `play :: Square -> Game -> Game` | `fun play(to: Square)` that changes the `Game` in place |
+  - check:
+      id: skill-model-the-domain-c1
+      type: mc
+      title: Value or state?
+      prompt: "Which of these is the best fit for a plain `class` rather than a `data class`?"
+      options:
+        - "A move: which side, from which square, to which square."
+        - "A square on the board."
+        - "The game: the board, whose turn it is and the moves made so far."
+        - "The final score of a finished game, as two numbers."
+      answer: 2
+      explanation: "The game is one particular object whose contents change as it is played, so two games with the same fields are still two different games. The others are values: two equal moves, squares or scores really are interchangeable, which is what a data class's `equals` expresses."
+  - check:
+      id: skill-model-the-domain-c2
+      type: predict
+      title: Equality for values and for objects
+      prompt: "`Square` is a data class; `Tally` is a plain class."
+      code: |
+        data class Square(val col: Int, val row: Int)
+
+        class Tally(val name: String) {
+            var count = 0
+        }
+
+        fun main() {
+            val a = Square(1, 2)
+            val b = Square(1, 2)
+            println(a == b)
+            println(setOf(a, b).size)
+
+            val t = Tally("x")
+            val u = Tally("x")
+            println(t == u)
+            val v = t
+            v.count++
+            println(t.count)
+            println(a.copy(row = 0))
+        }
+      expected: |
+        true
+        1
+        false
+        1
+        Square(col=1, row=0)
+      explanation: "Data classes compare by their fields, so `a` and `b` are equal and a set keeps one of them. A plain class compares by identity, so `t` and `u` differ even with the same name. `v` is another name for the same object as `t`, so changing `v.count` changes `t.count`. `copy` makes a new value with one field changed."

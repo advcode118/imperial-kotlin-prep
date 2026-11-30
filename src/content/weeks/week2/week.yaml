@@ -131,10 +131,9 @@ groups:
   - id: ppt-skills
     title: PPT skills
     blurb: "The moves the exercise asks for, each worked through in a different game."
-    lessons: []
-      # Not yet written. Uncomment each as it is added (and replace `[]` above with a list):
-      # - skill-model-the-domain
-      # - skill-legal-moves
-      # - skill-apply-undo
-      # - skill-game-over
-      # - skill-simple-ai
+    lessons:
+      - skill-model-the-domain
+      - skill-legal-moves
+      - skill-apply-undo
+      - skill-game-over
+      - skill-simple-ai

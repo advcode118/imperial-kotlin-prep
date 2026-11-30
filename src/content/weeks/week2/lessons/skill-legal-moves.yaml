@@ -1,0 +1,229 @@
+title: Generating legal moves
+summary: "Legal moves for pieces on a grid as a pipeline: steps, the edge of the board, blockers, captures, sliding pieces, and tests for the corners."
+blocks:
+  - prose: |
+      Almost every function in a board game depends on one question: *what moves can the side to play make
+      right now?* The player chooses from that list, the game checks a typed move against it, and the game
+      is over when it is empty. So it pays to write it carefully, and to test it at the awkward places: the
+      edges and corners of the board, next to other pieces, and when nothing is possible.
+
+      The shape is nearly always the same:
+
+      1. Start from a list of **steps**: the directions a piece can move, as `(dc, dr)` offsets.
+      2. Turn each step into a candidate square by adding it to where the piece stands.
+      3. Throw away candidates that are **off the board**.
+      4. Throw away candidates the rules forbid: **blocked** squares, squares holding your own piece.
+
+      Each rule is one `filter`, so when a rule is wrong there is one line to look at.
+
+      ## A king among walls
+
+      A king steps one square in any of the eight directions. The steps are every combination of
+      -1, 0 and 1, except standing still.
+  - example:
+      title: King moves, the edge and blockers
+      code: |
+        data class Square(val col: Int, val row: Int)
+
+        const val SIZE = 5
+
+        fun onBoard(col: Int, row: Int): Boolean = col in 0 until SIZE && row in 0 until SIZE
+
+        val kingSteps: List<Pair<Int, Int>> =
+            listOf(-1, 0, 1).flatMap { dc -> listOf(-1, 0, 1).map { dr -> dc to dr } }
+                .filter { it != (0 to 0) }
+
+        fun kingMoves(from: Square, blocked: Set<Square>): List<Square> =
+            kingSteps
+                .map { (dc, dr) -> from.col + dc to from.row + dr }
+                .filter { (c, r) -> onBoard(c, r) }
+                .map { (c, r) -> Square(c, r) }
+                .filter { it !in blocked }
+
+        fun name(s: Square): String = "${'a' + s.col}${s.row + 1}"
+
+        fun main() {
+            println(kingSteps.size)
+            val blocked = setOf(Square(1, 0), Square(1, 1))
+            println(kingMoves(Square(0, 0), blocked).map(::name))
+            println(kingMoves(Square(2, 2), blocked).map(::name))
+            println(kingMoves(Square(4, 4), emptySet()).size)
+        }
+  - prose: |
+      Notice that the board check happens on plain numbers, *before* building a `Square`. If `Square` checks
+      its own coordinates with `require` (as in the previous lesson), building one off the board would
+      throw. Check first, then build; or use a helper that returns `Square?` and `mapNotNull`.
+
+      ## Jumping, sliding and capturing
+
+      Two more patterns cover most board games:
+
+      - A **jumping** piece, like a chess knight, has a fixed list of steps and ignores what is in between.
+        It is the king pattern with different steps.
+      - A **sliding** piece, like a rook, moves any distance in a direction until something is in the way.
+        For each direction, walk outwards one square at a time; add each square; stop at the edge or at the
+        first square that holds a piece. Whether that last square is a legal target depends on whose piece
+        it is.
+
+      Captures come from one more rule: a piece may move onto an empty square or onto an *opponent's*
+      piece, never onto its own. Here the board is a map from square to piece; a grid would work the same
+      way, with `grid[row][col]` instead of `board[square]`.
+  - example:
+      title: All legal moves for one side
+      code: |
+        enum class Side { RED, BLUE }
+        enum class Kind { KNIGHT, ROOK }
+
+        data class Square(val col: Int, val row: Int) {
+            override fun toString(): String = "${'a' + col}${row + 1}"
+        }
+
+        data class Piece(val kind: Kind, val side: Side)
+
+        data class Move(val from: Square, val to: Square, val captures: Boolean) {
+            override fun toString(): String = if (captures) "${from}x$to" else "$from-$to"
+        }
+
+        const val SIZE = 5
+
+        fun squareOrNull(col: Int, row: Int): Square? =
+            if (col in 0 until SIZE && row in 0 until SIZE) Square(col, row) else null
+
+        val knightJumps = listOf(1 to 2, 2 to 1, 2 to -1, 1 to -2, -1 to -2, -2 to -1, -2 to 1, -1 to 2)
+        val rookDirections = listOf(0 to 1, 1 to 0, 0 to -1, -1 to 0)
+
+        // Squares along one direction, up to and including the first occupied square.
+        fun ray(board: Map<Square, Piece>, from: Square, dc: Int, dr: Int): List<Square> {
+            val squares = mutableListOf<Square>()
+            var next = squareOrNull(from.col + dc, from.row + dr)
+            while (next != null) {
+                squares.add(next)
+                if (next in board) break
+                next = squareOrNull(next.col + dc, next.row + dr)
+            }
+            return squares
+        }
+
+        fun targets(board: Map<Square, Piece>, from: Square, piece: Piece): List<Square> =
+            when (piece.kind) {
+                Kind.KNIGHT -> knightJumps.mapNotNull { (dc, dr) -> squareOrNull(from.col + dc, from.row + dr) }
+                Kind.ROOK -> rookDirections.flatMap { (dc, dr) -> ray(board, from, dc, dr) }
+            }
+
+        fun legalMoves(board: Map<Square, Piece>, side: Side): List<Move> =
+            board.filter { (_, piece) -> piece.side == side }
+                .flatMap { (from, piece) ->
+                    targets(board, from, piece)
+                        .filter { board[it]?.side != side }          // never onto your own piece
+                        .map { to -> Move(from, to, captures = to in board) }
+                }
+
+        fun main() {
+            val board = mapOf(
+                Square(0, 0) to Piece(Kind.ROOK, Side.RED),
+                Square(1, 0) to Piece(Kind.KNIGHT, Side.RED),
+                Square(0, 3) to Piece(Kind.KNIGHT, Side.BLUE),
+                Square(2, 1) to Piece(Kind.ROOK, Side.BLUE),
+            )
+            val red = legalMoves(board, Side.RED)
+            println(red)
+            println(red.count { it.captures })
+            println(legalMoves(board, Side.BLUE).size)
+        }
+  - prose: |
+      Read the red output against the board. The rook on a1 goes up the a-file and stops on a4, where it
+      captures the blue knight; its move to the right is cut off at once by its own knight on b1, which
+      `ray` includes and the filter then removes. The knight on b1 has only three jumps that stay on the
+      board.
+
+      ## Testing move generation
+
+      Move generators fail at the edges, so that is where the tests go. Good cases: a piece in a corner, a
+      piece in the middle with nothing around it, a piece next to a blocker, a piece completely surrounded.
+      Compare *sets* of squares when the order of the moves does not matter, so that a harmless change in
+      the order of the steps does not break the test.
+  - example:
+      title: Tests for the corners and the blockers
+      mode: test
+      code: |
+        import kotlin.test.Test
+        import kotlin.test.assertEquals
+        import kotlin.test.assertTrue
+
+        data class Square(val col: Int, val row: Int)
+
+        const val SIZE = 5
+
+        val kingSteps: List<Pair<Int, Int>> =
+            listOf(-1, 0, 1).flatMap { dc -> listOf(-1, 0, 1).map { dr -> dc to dr } }
+                .filter { it != (0 to 0) }
+
+        fun kingMoves(from: Square, blocked: Set<Square>): List<Square> =
+            kingSteps
+                .map { (dc, dr) -> from.col + dc to from.row + dr }
+                .filter { (c, r) -> c in 0 until SIZE && r in 0 until SIZE }
+                .map { (c, r) -> Square(c, r) }
+                .filter { it !in blocked }
+
+        class KingMovesTest {
+            @Test
+            fun cornerHasThreeMoves() {
+                val moves = kingMoves(Square(0, 0), emptySet())
+                assertEquals(setOf(Square(1, 0), Square(0, 1), Square(1, 1)), moves.toSet())
+            }
+
+            @Test
+            fun middleHasEightMoves() {
+                assertEquals(8, kingMoves(Square(2, 2), emptySet()).size)
+            }
+
+            @Test
+            fun blockedSquaresAreExcluded() {
+                val moves = kingMoves(Square(2, 2), setOf(Square(3, 3)))
+                assertEquals(7, moves.size)
+                assertTrue(Square(3, 3) !in moves)
+            }
+
+            @Test
+            fun surroundedKingHasNoMoves() {
+                val around = kingSteps.map { (dc, dr) -> Square(2 + dc, 2 + dr) }.toSet()
+                assertTrue(kingMoves(Square(2, 2), around).isEmpty())
+            }
+        }
+  - note:
+      title: In the lab
+      md: |
+        In previous years' version of the exercise, pawn moves had several special cases (a first move of
+        two squares, diagonal captures, and *en passant*, which depends on the previous move). Each special
+        case is one more source of candidates or one more filter in the same pipeline, and each deserves its
+        own test at the edge of the board. Check the 2026 spec on Scientia for the exact rules.
+  - check:
+      id: skill-legal-moves-c1
+      type: predict
+      title: Knight moves on a small board
+      prompt: "A 4×4 board, with columns and rows numbered 0 to 3. How many knight jumps stay on the board?"
+      code: |
+        fun main() {
+            val jumps = listOf(1 to 2, 2 to 1, 2 to -1, 1 to -2, -1 to -2, -2 to -1, -2 to 1, -1 to 2)
+            fun count(c: Int, r: Int) = jumps.count { (dc, dr) -> c + dc in 0..3 && r + dr in 0..3 }
+            println(count(0, 0))
+            println(count(1, 1))
+            println(count(1, 0))
+        }
+      expected: |
+        2
+        4
+        3
+      explanation: "From the corner only (1,2) and (2,1) stay on. From (1,1) the jumps to (2,3), (3,2), (3,0) and (0,3) stay on; the others go negative. From (1,0) the three that stay on are (2,2), (3,1) and (0,2)."
+  - check:
+      id: skill-legal-moves-c2
+      type: mc
+      title: The sliding loop
+      prompt: "In `ray`, the square is added to the list *before* the loop checks whether it is occupied, and `legalMoves` later filters out squares holding the mover's own piece. Why that order?"
+      options:
+        - "So that the first occupied square is kept when it holds an opponent's piece, which makes it a capture."
+        - "Because `break` cannot be the first statement in a loop."
+        - "So that the rook can jump over its own pieces."
+        - "It makes no difference; checking first would give the same moves."
+      answer: 0
+      explanation: "The first occupied square in a direction is a legal target if it holds an opponent's piece and illegal if it holds your own. `ray` keeps it either way and stops; the filter in `legalMoves` then removes it when it is your own. Checking before adding would lose every capture."
