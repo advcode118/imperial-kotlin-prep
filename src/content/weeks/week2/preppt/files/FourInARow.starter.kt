@@ -108,6 +108,7 @@ class Game {
 //
 // Nothing is provided for these. Add the Player interface, RandomPlayer,
 // GreedyPlayer and playGame() below, using the signatures given in the
-// exercise text. RandomPlayer needs `import kotlin.random.Random` as the
-// first line of this file.
+// exercise text. RandomPlayer needs `import kotlin.random.Random`, and
+// playGame() needs `import java.io.BufferedReader` and
+// `import java.io.PrintWriter`, at the top of this file.
 // ---------------------------------------------------------------------------

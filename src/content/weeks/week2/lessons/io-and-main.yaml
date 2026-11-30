@@ -1,5 +1,5 @@
 title: Input, output and main
-summary: "`main(args)`, `readln()` and `readlnOrNull()`, `println`; a read–act–print game loop written so its logic can be tested without a keyboard."
+summary: "`main(args)`, reading and printing lines, a game loop that can be tested without a keyboard, and a protocol played through a `PrintWriter` and a `BufferedReader` that are passed in."
 blocks:
   - prose: |
       So far every program has been a `main` that prints. A game that someone (or some program) plays
@@ -111,10 +111,112 @@ blocks:
       `read: () -> String?`: the real program passes `::readlnOrNull` and a test passes a function that
       hands out prepared lines. Either way, everything worth testing is outside `main`.
 
-      In previous years' version of the exercise, `main` was also how a tournament program talked to
-      your player: it sent the game's set-up and the opponent's moves as lines on standard input and read
-      your moves from standard output. If that is still the case, printing anything extra (debugging
-      output, prompts) can confuse it. Check the 2026 spec on Scientia for the exact protocol.
+      ## Readers and writers passed in
+
+      There is a third way, and it is the one this week's lab uses: hand the function the *streams* it
+      should talk through. The lab's `playGame` is given a `java.io.PrintWriter` to send lines with and
+      a `java.io.BufferedReader` to receive them from, instead of using the console directly.
+
+      - `output.println(x)` sends one line.
+      - `input.readLine()` receives one line. Its type is `String?`: it returns `null` when the other
+        end has nothing more to send, so it needs `?:` like `readlnOrNull()`.
+      - A `PrintWriter` may hold lines back in a buffer. Either create it with autoflush on,
+        `PrintWriter(stream, true)`, or call `output.flush()` after sending. If the other side never
+        seems to receive your line, this is the first thing to check.
+
+      In the real program the two streams are connected to another program. In a test they can be
+      connected to strings: `BufferedReader(StringReader("..."))` is a reader that hands out the lines
+      of a string, and a `PrintWriter` wrapped round a `StringWriter` collects everything sent, to be
+      read back with `toString()`. Nothing touches the console, so it runs anywhere, including here.
+  - example:
+      title: A reader made from a string, a writer that collects
+      code: |
+        import java.io.BufferedReader
+        import java.io.PrintWriter
+        import java.io.StringReader
+        import java.io.StringWriter
+
+        fun echoUpper(output: PrintWriter, input: BufferedReader) {
+            while (true) {
+                val line = input.readLine() ?: break   // null: nothing more to read
+                output.println(line.uppercase())
+            }
+        }
+
+        fun main() {
+            val input = BufferedReader(StringReader("hello\nworld\n"))
+            val sent = StringWriter()
+            val output = PrintWriter(sent, true)        // true = flush after every println
+
+            echoUpper(output, input)
+
+            println(sent.toString().lines().filter { it.isNotEmpty() })
+            println(input.readLine())                   // the reader is used up
+        }
+  - prose: |
+      ## Two channels: the protocol and the commentary
+
+      When two programs play each other through streams, they follow a **protocol**: an agreed order of
+      who sends what. Every line on `output` is part of that conversation. Anything else, such as a
+      prompt for a person, a picture of the board or a debugging message, must go somewhere the other
+      program does not read. In the lab that is plain `println`: the autorunner reads only what is sent
+      on `output`.
+
+      Protocols often begin with a **handshake** that settles the set-up before play starts. One side
+      proposes; then *both* sides read the set-up that was actually agreed and use that, even the side
+      that proposed, because the referee may have changed it. This week's lab settles the two gaps that
+      way.
+
+      The example plays a game of Nim over such a protocol: a pile of stones, players alternately take
+      1 to 3, and whoever takes the last stone wins. The player who moves second proposes the pile size;
+      both then read the agreed size. Our player's rule is simple: take enough to leave a multiple of 4,
+      or 1 if that is impossible.
+  - example:
+      title: A handshake, then moves, over injected streams
+      code: |
+        import java.io.BufferedReader
+        import java.io.PrintWriter
+        import java.io.StringReader
+        import java.io.StringWriter
+
+        fun playNim(first: Boolean, output: PrintWriter, input: BufferedReader) {
+            // Handshake: the second player proposes, then everyone reads what was agreed.
+            if (!first) output.println(21)
+            var pile = input.readLine()?.toIntOrNull() ?: return
+            println("debug: playing with $pile stones")     // commentary, not protocol
+
+            var myTurn = first
+            while (pile > 0) {
+                val take = if (myTurn) {
+                    val choice = if (pile % 4 == 0) 1 else pile % 4
+                    output.println(choice)
+                    choice
+                } else {
+                    input.readLine()?.toIntOrNull() ?: return   // the other side stopped
+                }
+                pile -= take
+                if (pile == 0) println("debug: ${if (myTurn) "we" else "they"} took the last stone")
+                myTurn = !myTurn
+            }
+        }
+
+        fun main() {
+            // We move second and propose 21, but the referee answers 10. They then take 3, 1 and 1.
+            val input = BufferedReader(StringReader("10\n3\n1\n1\n"))
+            val sent = StringWriter()
+            playNim(first = false, PrintWriter(sent, true), input)
+            println("sent: " + sent.toString().trim().lines())
+        }
+  - prose: |
+      Read what was *sent*: the proposal `21`, then only moves. The debug lines appear in the output
+      here because this page shows the console, but they are not in `sent`, so the other program never
+      sees them. Notice also that the function used the pile size it read back, 10, and not the 21 it
+      proposed.
+
+      The lab's `playGame(colour: Char, output: PrintWriter, input: BufferedReader)` has this shape. The
+      lab's `main` receives the colour of your computer player as `args[0]` and passes it on with
+      streams connected to the console; the autorunner connects them to another player instead. The
+      exact order of messages is on the [technique page](#/week/week2/technique).
   - haskell: |
       | Haskell | Kotlin |
       | --- | --- |
@@ -124,6 +226,7 @@ blocks:
       | `getArgs` | `main(args: Array<String>)` |
       | pure logic, thin `IO` wrapper | the same habit, by choice: Kotlin does not enforce it |
       | `interact :: (String -> String) -> IO ()` | a function from input lines to output lines, like `playLines` |
+      | `hGetLine h`, `hPutStrLn h` on a `Handle` | `input.readLine()`, `output.println()` on streams passed in |
   - check:
       id: io-and-main-c1
       type: predict

@@ -193,10 +193,17 @@ blocks:
   - note:
       title: In the lab
       md: |
-        In previous years' version of the exercise, pawn moves had several special cases (a first move of
-        two squares, diagonal captures, and *en passant*, which depends on the previous move). Each special
-        case is one more source of candidates or one more filter in the same pipeline, and each deserves its
-        own test at the edge of the board. Check the 2026 spec on Scientia for the exact rules.
+        The lab's pawns have these moves. One square straight forward, if that square is empty. Two
+        squares straight forward from the pawn's starting rank, if both squares are empty. One square
+        diagonally forward, only as a capture of an opposing pawn standing there. And *en passant*: a
+        pawn that has just made a double step can be captured by an opposing pawn beside it, which moves
+        diagonally onto the square that was passed over; this is allowed only on the very next move, so
+        it depends on the last move played. "Forward" is up the board for White and down it for Black.
+
+        The suggested design builds the list from two private helpers that each return a move or
+        `null`, one for forward moves and one for diagonal ones: exactly the "candidates, then keep the
+        valid ones" pipeline above, with `mapNotNull`. Each rule deserves its own test at the edge of the
+        board, and one test should check that the starting position gives each side exactly 14 moves.
   - check:
       id: skill-legal-moves-c1
       type: predict

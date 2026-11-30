@@ -1,13 +1,14 @@
 title: A simple AI (extension)
-summary: "Optional: a player that chooses moves, from random to greedy (win, else block, else random) to a brief, depth-limited minimax on tic-tac-toe."
+summary: "Optional: a player that chooses moves, from random to greedy to a brief, depth-limited minimax on tic-tac-toe; asking whether a piece is unstoppable; choosing within a time limit."
 blocks:
   - note:
       title: Optional extension material
       md: |
         Nothing in this lesson is needed for a working game. Read it once the earlier skills are solid. In
-        previous years' version of the exercise, a player that simply chose a legal move at random was enough
-        for the core of the task, and a better strategy was the kind of extra, well-commented work that the
-        A* band rewards. Check the 2026 spec and the assessment notes on Scientia.
+        the lab, a player that chooses a valid move at random is enough to complete the exercise, and a
+        better-than-random player is the suggested extension. The exercise is unassessed, so a stronger
+        player earns nothing except, if you enter it, a better chance in the tournament. There, every move
+        must be sent within 5 seconds and an invalid move loses the game.
   - prose: |
       A player is anything that, given a position, chooses one of the legal moves. *Interfaces and
       interchangeable players* showed the shape: an interface with one function and several
@@ -208,6 +209,75 @@ blocks:
       that cannot change the answer) and **iterative deepening** (search depth 1, then 2, and so on, until
       time runs out). Keep any of this optional and well tested: a player that sometimes chooses an illegal
       move is worse than a random one.
+
+      ## Asking a question about the position
+
+      Between "random" and "search" there is a cheap middle way: write a predicate that recognises
+      something good, try each move, and keep a move that makes the predicate true. The lab's suggestion
+      is of this kind: try each valid move, ask whether you now have a *passed pawn* (one that no
+      opposing pawn can block or capture), and take the move back if not.
+
+      The example uses an invented game, **Lanes**. Runners move along rows of a grid, `>` to the right
+      and `<` to the left. A `>` runner is *unstoppable* if no `<` stands further right in its own lane
+      or in a lane next to it. It is one `none` over the squares ahead.
+  - example:
+      title: Is this runner unstoppable?
+      code: |
+        fun isUnstoppable(lanes: List<String>, row: Int, col: Int): Boolean =
+            (row - 1..row + 1)
+                .filter { it in lanes.indices }
+                .none { r -> (col + 1 until lanes[r].length).any { c -> lanes[r][c] == '<' } }
+
+        fun main() {
+            val lanes = listOf(
+                ">....<",
+                ".>....",
+                "...>..",
+                "..<...",
+            )
+            println(isUnstoppable(lanes, 0, 0))   // a blocker ahead in its own lane
+            println(isUnstoppable(lanes, 1, 1))   // a blocker ahead in the lane above
+            println(isUnstoppable(lanes, 2, 3))   // the only neighbour is behind it
+        }
+  - prose: |
+      ## Choosing within a time limit
+
+      If a move must be chosen within a fixed time, the safe structure is: have a valid answer *first*,
+      then improve it while time remains, checking the clock as you go. `System.nanoTime()` (or
+      `System.currentTimeMillis()`) reads the clock; work out a deadline once, well inside the real
+      limit, and compare against it.
+  - example:
+      title: Improve an answer until the deadline
+      code: |
+        fun slowScore(move: Int): Int {
+            Thread.sleep(20)                 // stands in for a deep search
+            return (move * 7) % 10
+        }
+
+        fun chooseWithin(moves: List<Int>, budgetMillis: Long): Int {
+            val deadline = System.nanoTime() + budgetMillis * 1_000_000
+            var best = moves.first()         // a valid answer before any thinking
+            var bestScore = Int.MIN_VALUE
+            for (move in moves) {
+                if (System.nanoTime() >= deadline) break
+                val score = slowScore(move)
+                if (score > bestScore) {
+                    best = move
+                    bestScore = score
+                }
+            }
+            return best
+        }
+
+        fun main() {
+            val moves = (1..9).toList()
+            println(chooseWithin(moves, 1000))   // time to score all nine
+            println(chooseWithin(moves, 0) in moves)   // no time at all: still a valid move
+        }
+  - prose: |
+      With no time at all the function still returns a valid move. A test should not depend on the real
+      clock, so pass the clock in as a function, the same idea as passing in a seeded `Random`; the
+      drill *A move before the deadline* does that.
   - haskell: |
       Minimax is a natural fold over a game tree, and in Haskell it is usually written that way: build the
       (lazy) tree of positions with `unfoldTree`, cut it at a depth, then take alternate `maximum` and

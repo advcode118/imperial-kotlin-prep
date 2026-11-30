@@ -63,13 +63,24 @@ blocks:
             println(nameOf(Cell(4, 6)))
             println(parseCell("e7")?.let(::nameOf))
         }
+  - prose: |
+      ## Capitals and small letters
+
+      `parseCell("J10")` gives `null`, because `'J' - 'a'` is negative. If a board must accept a name
+      in either case, as this week's lab must (`A4` and `a4` are the same square), convert the letter
+      first with `lowercaseChar()` (or the whole string with `lowercase()`) and leave the rest of the
+      function alone. Write names back in one form only.
+
+      ```kotlin
+      val col = s[0].lowercaseChar() - 'a'
+      ```
   - note:
       title: Rows on a board are often drawn upside down
       md: |
         On a chessboard-style board, row 1 is at the *bottom* when the board is drawn, but the first line
         you print is at the top. Whether index 0 of your array means row 1 or the top row is a choice; make
         it once, write it in a comment, and convert in one function only. Mixing the two conventions is the
-        classic bug in board games. In the real exercise, check what the skeleton's types assume.
+        classic bug in board games.
   - prose: |
       ## Ranges that count the way you need
 

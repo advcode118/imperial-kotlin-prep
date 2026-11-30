@@ -110,8 +110,9 @@
   title: Parsing a move with a Regex
   lesson: strings-building-parsing
   prompt: |
-    Moves are typed `from-to`, like `b1-c3`, on a board with columns `a`–`h` and rows `1`–`8`. Write `parseStep(text)` using a
-    `Regex` and `matchEntire`, returning a `Step` with 0-based coordinates, or `null` for anything else.
+    In this game moves are typed in full, `from-to`, like `b1-c3`, on a board with columns `a`–`h` and rows `1`–`8`; the letters
+    may be capitals. Write `parseStep(text)` using a `Regex` and `matchEntire`, returning a `Step` with 0-based coordinates, or
+    `null` for anything else.
   starter: |
     data class Step(val fromCol: Int, val fromRow: Int, val toCol: Int, val toRow: Int)
 
@@ -122,7 +123,7 @@
     private val pattern = Regex("([a-h])([1-8])-([a-h])([1-8])")
 
     fun parseStep(text: String): Step? {
-        val match = pattern.matchEntire(text) ?: return null
+        val match = pattern.matchEntire(text.lowercase()) ?: return null
         val (fc, fr, tc, tr) = match.destructured
         return Step(fc[0] - 'a', fr[0] - '1', tc[0] - 'a', tr[0] - '1')
     }
@@ -132,8 +133,9 @@
     - { name: "missing dash", actual: 'parseStep("b1c3")', expected: "null" }
     - { name: "row off the board", actual: 'parseStep("b9-c3")', expected: "null" }
     - { name: "trailing text", actual: 'parseStep("b1-c3x")', expected: "null" }
-    - { name: "capital letters", actual: 'parseStep("B1-C3")', expected: "null" }
-  explanation: "`matchEntire` only succeeds if the whole string matches, so trailing text is rejected (`find` would accept it). The character classes do the range checking, and `destructured` names the four groups."
+    - { name: "capital letters", actual: 'parseStep("B1-C3")', expected: "Step(1, 0, 2, 2)" }
+    - { name: "letter off the board", actual: 'parseStep("i1-c3")', expected: "null" }
+  explanation: "`matchEntire` only succeeds if the whole string matches, so trailing text is rejected (`find` would accept it). The character classes do the range checking, `destructured` names the four groups, and lower-casing the text first means one pattern serves both cases."
 
 - id: x2-greedy-player
   type: write
@@ -293,3 +295,119 @@
     1
     15
   explanation: "From 3 or 2 a single step can reach 4, so depth 1 sees the win. From 0, depth 1 only sees two unfinished positions (3 visited: the root and two children), so it scores 0. Depth 4 is enough to see that moving to 1 wins; it costs 15 positions, and the count grows quickly with depth, which is why real searches are depth-limited."
+
+- id: x2-immutable-move
+  type: predict
+  title: A move that returns a new position
+  lesson: skill-apply-undo
+  prompt: "A counter game on the functional path: nothing is ever changed."
+  code: |
+    data class Track(val cells: String, val leftToMove: Boolean = true, val last: Int? = null) {
+        fun place(i: Int): Track {
+            val mark = if (leftToMove) 'L' else 'R'
+            return Track(cells.replaceRange(i, i + 1, mark.toString()), !leftToMove, i)
+        }
+    }
+
+    fun main() {
+        val start = Track("....")
+        val a = start.place(0)
+        val b = a.place(3)
+        val tried = a.place(1)
+        println("${start.cells} ${a.cells} ${b.cells}")
+        println("${tried.cells} ${a.cells}")
+        println("${start.last} ${b.last} ${b.leftToMove}")
+    }
+  expected: |
+    .... L... L..R
+    LR.. L...
+    null 3 true
+  explanation: "`place` builds a new `Track` and leaves the old one alone, so `start` and `a` are unchanged however many moves are tried from them. That is why the functional path needs no undo: to take a move back, go on using the earlier value. Each position remembers only the last move."
+
+- id: x2-handshake
+  type: write
+  title: Propose, then use what comes back
+  lesson: io-and-main
+  prompt: |
+    Two programs agree a board size before a game. Write `agreeSize(proposer, wanted, output, input)`:
+
+    - if `proposer` is true, first send `wanted` as a line on `output`;
+    - then, whoever you are, read one line from `input`: that is the agreed size, and it is what the function returns, even if it
+      differs from `wanted`;
+    - return `null` if there is no line, or it is not a whole number.
+
+    Nothing else may be sent on `output`. The helper `trial` returns what was sent and what was returned.
+  starter: |
+    import java.io.BufferedReader
+    import java.io.PrintWriter
+    import java.io.StringReader
+    import java.io.StringWriter
+
+    fun agreeSize(proposer: Boolean, wanted: Int, output: PrintWriter, input: BufferedReader): Int? = TODO()
+
+    fun trial(proposer: Boolean, wanted: Int, reply: String): Pair<List<String>, Int?> {
+        val sent = StringWriter()
+        val size = agreeSize(proposer, wanted, PrintWriter(sent, true), BufferedReader(StringReader(reply)))
+        return sent.toString().lines().filter { it.isNotEmpty() } to size
+    }
+  solution: |
+    import java.io.BufferedReader
+    import java.io.PrintWriter
+    import java.io.StringReader
+    import java.io.StringWriter
+
+    fun agreeSize(proposer: Boolean, wanted: Int, output: PrintWriter, input: BufferedReader): Int? {
+        if (proposer) output.println(wanted)
+        return input.readLine()?.trim()?.toIntOrNull()
+    }
+
+    fun trial(proposer: Boolean, wanted: Int, reply: String): Pair<List<String>, Int?> {
+        val sent = StringWriter()
+        val size = agreeSize(proposer, wanted, PrintWriter(sent, true), BufferedReader(StringReader(reply)))
+        return sent.toString().lines().filter { it.isNotEmpty() } to size
+    }
+  tests:
+    - { name: "proposal accepted", actual: 'trial(true, 8, "8\n")', expected: 'listOf("8") to 8' }
+    - { name: "proposal replaced", actual: 'trial(true, 8, "6\n")', expected: 'listOf("8") to 6' }
+    - { name: "the other side sends nothing", actual: 'trial(false, 8, "5\n")', expected: 'emptyList<String>() to 5' }
+    - { name: "no reply", actual: 'trial(true, 8, "")', expected: 'listOf("8") to null' }
+    - { name: "reply is not a number", actual: 'trial(false, 8, "big\n")', expected: 'emptyList<String>() to null' }
+  explanation: "Both sides read the agreed set-up and use it, including the side that proposed, because the referee in the middle may have substituted a different one. This week's lab settles its starting position with a handshake of this shape. `readLine()` is nullable, so the safe-call chain turns a missing or malformed reply into `null`."
+
+- id: x2-clear-run
+  type: write
+  title: Can anything stop this climber?
+  lesson: skill-simple-ai
+  prompt: |
+    Climbers (`U`) move up a grid of strings towards row 0, and blockers (`D`) move down. A climber at `(row, col)` has a **clear
+    run** if no blocker stands in any row above it (a smaller row index) in its own column or in a column next to it. Write
+    `hasClearRun(grid, row, col)`. Columns off the edge of the grid simply do not exist.
+  starter: |
+    fun hasClearRun(grid: List<String>, row: Int, col: Int): Boolean = TODO()
+
+    val grid = listOf(
+        "D....",
+        ".....",
+        "U..U.",
+        "..D.U",
+    )
+  solution: |
+    fun hasClearRun(grid: List<String>, row: Int, col: Int): Boolean =
+        (0 until row).none { r ->
+            (col - 1..col + 1).any { c -> c in grid[r].indices && grid[r][c] == 'D' }
+        }
+
+    val grid = listOf(
+        "D....",
+        ".....",
+        "U..U.",
+        "..D.U",
+    )
+  tests:
+    - { name: "blocker ahead in its own column", actual: "hasClearRun(grid, 2, 0)", expected: "false" }
+    - { name: "nothing ahead nearby", actual: "hasClearRun(grid, 2, 3)", expected: "true" }
+    - { name: "a blocker behind does not count", actual: "hasClearRun(grid, 3, 4)", expected: "true" }
+    - { name: "blocker ahead in the next column", actual: 'hasClearRun(listOf(".D.", "...", "U.."), 2, 0)', expected: "false" }
+    - { name: "blocker two columns away", actual: 'hasClearRun(listOf("..D", "...", "U.."), 2, 0)', expected: "true" }
+    - { name: "already on the top row", actual: 'hasClearRun(listOf("UD"), 0, 0)', expected: "true" }
+  explanation: "The question is a `none` over the rows ahead and an `any` over three columns, with a bounds check for the edge. A predicate like this is a cheap way to improve on a random player: try each move, ask the question, and prefer a move that makes it true. The lab's specification describes a piece of this kind, one that can be neither blocked nor captured."

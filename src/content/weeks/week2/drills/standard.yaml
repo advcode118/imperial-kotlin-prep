@@ -378,3 +378,140 @@
     - "`\"X.\\n.O\\n\"`"
   answer: 0
   explanation: "`trimIndent` removes the common indentation and also drops a blank first and last line. So the result has no leading or trailing newline, which matches a `toString` built with `joinToString(\"\\n\")`."
+
+- id: s2-short-notation
+  type: write
+  title: A short notation, written and parsed
+  lesson: strings-building-parsing
+  prompt: |
+    Counters stand on a track of squares `a` to `h`. A `Slide` to an empty square is written as just the target square (`d`);
+    a capture is written as the origin, an `x`, and the target (`bxd`). Override `toString`, then write `parseSlide(text, valid)`:
+    the move in `valid` that the text describes, ignoring case and surrounding spaces, or `null` if there is none.
+  starter: |
+    data class Slide(val from: Char, val to: Char, val captures: Boolean) {
+        override fun toString(): String = TODO()
+    }
+
+    fun parseSlide(text: String, valid: List<Slide>): Slide? = TODO()
+
+    val valid = listOf(Slide('b', 'c', false), Slide('b', 'd', true), Slide('g', 'f', false))
+  solution: |
+    data class Slide(val from: Char, val to: Char, val captures: Boolean) {
+        override fun toString(): String = if (captures) "${from}x$to" else "$to"
+    }
+
+    fun parseSlide(text: String, valid: List<Slide>): Slide? {
+        val wanted = text.trim().lowercase()
+        return valid.firstOrNull { it.toString() == wanted }
+    }
+
+    val valid = listOf(Slide('b', 'c', false), Slide('b', 'd', true), Slide('g', 'f', false))
+  tests:
+    - { name: "plain move prints as its target", actual: "Slide('b', 'c', false).toString()", expected: '"c"' }
+    - { name: "capture prints origin x target", actual: "Slide('b', 'd', true).toString()", expected: '"bxd"' }
+    - { name: "parse a plain move", actual: 'parseSlide("f", valid)', expected: "Slide('g', 'f', false)" }
+    - { name: "parse a capture", actual: 'parseSlide("bxd", valid)', expected: "Slide('b', 'd', true)" }
+    - { name: "capitals and spaces", actual: 'parseSlide(" BxD ", valid)', expected: "Slide('b', 'd', true)" }
+    - { name: "a move that is not valid", actual: 'parseSlide("e", valid)', expected: "null" }
+    - { name: "plain text for a capture square", actual: 'parseSlide("d", valid)', expected: "null" }
+    - { name: "nonsense", actual: 'parseSlide("b-c", valid)', expected: "null" }
+  explanation: "A short notation leaves out the origin, so the text cannot be turned into a move without the position. Matching against each valid move's `toString` handles malformed text and illegal moves in one step, and the parser can never disagree with the writer."
+
+- id: s2-writer-reader
+  type: write
+  title: Talking through a writer and a reader
+  lesson: io-and-main
+  prompt: |
+    Write `doubler(output, input)`. It reads lines from `input` until there are none left (`readLine()` returns `null`). For each
+    line that is a whole number (spaces around it allowed) it sends the number doubled on `output`; for any other line it sends `?`.
+    The helper `run` connects it to strings, as a test would.
+  starter: |
+    import java.io.BufferedReader
+    import java.io.PrintWriter
+    import java.io.StringReader
+    import java.io.StringWriter
+
+    fun doubler(output: PrintWriter, input: BufferedReader) {
+        TODO()
+    }
+
+    fun run(text: String): List<String> {
+        val sent = StringWriter()
+        doubler(PrintWriter(sent, true), BufferedReader(StringReader(text)))
+        return sent.toString().lines().filter { it.isNotEmpty() }
+    }
+  solution: |
+    import java.io.BufferedReader
+    import java.io.PrintWriter
+    import java.io.StringReader
+    import java.io.StringWriter
+
+    fun doubler(output: PrintWriter, input: BufferedReader) {
+        while (true) {
+            val line = input.readLine() ?: break
+            val n = line.trim().toIntOrNull()
+            output.println(if (n == null) "?" else (n * 2).toString())
+        }
+    }
+
+    fun run(text: String): List<String> {
+        val sent = StringWriter()
+        doubler(PrintWriter(sent, true), BufferedReader(StringReader(text)))
+        return sent.toString().lines().filter { it.isNotEmpty() }
+    }
+  tests:
+    - { name: "two numbers", actual: 'run("4\n10\n")', expected: 'listOf("8", "20")' }
+    - { name: "spaces and a negative", actual: 'run("  7 \n-3\n")', expected: 'listOf("14", "-6")' }
+    - { name: "not a number", actual: 'run("six\n2\n")', expected: 'listOf("?", "4")' }
+    - { name: "no input", actual: 'run("")', expected: "emptyList<String>()" }
+    - { name: "last line without a newline", actual: 'run("1\n2")', expected: 'listOf("2", "4")' }
+  explanation: "`readLine()` returns `String?`, with `null` meaning the other end has finished, so `?: break` ends the loop. Because the function is handed its streams, a test can connect them to a `StringReader` and a `StringWriter`; the real program connects them to the console or to another program."
+
+- id: s2-time-budget
+  type: write
+  title: A move before the deadline
+  lesson: skill-simple-ai
+  prompt: |
+    Write `chooseBefore(deadline, now, moves, score)`. Start with the first move as the answer. Then go through `moves` in order:
+    before scoring each one, call `now()` once and stop if the time is `deadline` or later; otherwise score the move and keep it if
+    its score is higher than the best so far. Return the best move found. `moves` is never empty. `FakeClock` is a clock for
+    tests: each call returns the current time and then advances it.
+  starter: |
+    class FakeClock(private var time: Long, private val step: Long) {
+        fun now(): Long {
+            val t = time
+            time += step
+            return t
+        }
+    }
+
+    fun chooseBefore(deadline: Long, now: () -> Long, moves: List<Int>, score: (Int) -> Int): Int = TODO()
+  solution: |
+    class FakeClock(private var time: Long, private val step: Long) {
+        fun now(): Long {
+            val t = time
+            time += step
+            return t
+        }
+    }
+
+    fun chooseBefore(deadline: Long, now: () -> Long, moves: List<Int>, score: (Int) -> Int): Int {
+        var best = moves.first()
+        var bestScore = Int.MIN_VALUE
+        for (move in moves) {
+            if (now() >= deadline) break
+            val s = score(move)
+            if (s > bestScore) {
+                best = move
+                bestScore = s
+            }
+        }
+        return best
+    }
+  tests:
+    - { name: "plenty of time", actual: "chooseBefore(100, FakeClock(0, 1)::now, listOf(3, 9, 5, 20), { it })", expected: "20" }
+    - { name: "time for three moves", actual: "chooseBefore(10, FakeClock(0, 4)::now, listOf(3, 9, 5, 20), { it })", expected: "9" }
+    - { name: "no time at all", actual: "chooseBefore(10, FakeClock(10, 1)::now, listOf(3, 9, 5, 20), { it })", expected: "3" }
+    - { name: "ties keep the earlier move", actual: "chooseBefore(100, FakeClock(0, 1)::now, listOf(4, 6, 8), { it % 2 })", expected: "4" }
+    - { name: "scores are not the moves", actual: "chooseBefore(100, FakeClock(0, 1)::now, listOf(1, 2, 3), { -it })", expected: "1" }
+  explanation: "The answer is valid from the first line, so running out of time can never leave the player without a move. Passing the clock in as a function makes the time limit testable, in the same way as passing in a seeded `Random`; the real call would pass `System::currentTimeMillis`."

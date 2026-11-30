@@ -176,10 +176,13 @@ blocks:
   - note:
       title: In the lab
       md: |
-        In previous years' version of the exercise, there were two ways to win (reaching the far side, or
-        capturing every opposing piece) and the game also ended, with no winner, when the side to play had no
-        legal move. Check the 2026 spec on Scientia for the exact conditions and what `winner()` should return
-        in each case.
+        The lab's game ends in three ways: a pawn reaches the last rank (that side wins), one side has
+        captured every opposing pawn (that side wins), or the side to move has no valid move (stalemate, a
+        draw). The suggested design has `over(): Boolean`, and `winner(): Player?`, which returns the
+        winning **player object**, or `null` for a stalemate. The examples here return a mark where the lab
+        returns a player; the shape, "the winner or `null`", is the same. What `winner()` returns while the
+        game is still going on is left undefined, so always ask `over()` first. `playGame` must check
+        whether the game is over after every move, yours and the other side's.
   - haskell: |
       `winner()` returning `Mark?` is `winner :: Board -> Maybe Mark`. `firstNotNullOfOrNull` is the
       Kotlin cousin of `listToMaybe . mapMaybe f`, or of `asum (map f lines)` over `Maybe`.

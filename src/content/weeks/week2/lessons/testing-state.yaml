@@ -192,14 +192,22 @@ blocks:
   - prose: |
       ## Choosing what to test
 
-      As in Week 1, reaching an A in previous years needed evidence of *productive* testing, so a few
-      well-chosen tests beat many that check the same thing. For a game, good candidates are:
+      The lab asks for tests of every class except the one holding `main` and `playGame`, each testing
+      one piece of behaviour **in isolation**: build the smallest position that shows the behaviour, call
+      one function, check one thing. Its own examples are that a move can be applied and unapplied, and
+      that the player to move is updated correctly both ways. The exercise is unassessed, so the tests
+      are for you: they are how you find out that a change broke something. A few well-chosen tests beat
+      many that check the same thing. For a game, good candidates are:
 
       - the edges: a corner square, the first and last row, an empty board, a full one;
       - every kind of move, including the rare ones;
       - invalid input to a parser, which should give `null` rather than a crash;
       - apply-then-undo for each kind of move;
-      - the end of the game: a win for each side, and the case where nobody can move.
+      - the end of the game: a win for each side, and the case where nobody can move;
+      - a count you know by hand, such as the number of valid moves from the starting position.
+
+      Code that talks through a reader and a writer can be tested too, by connecting it to strings; see
+      *Input, output and main*.
 
       When a test fails, the message shows *expected* and *actual*; for a drawn board, look first for
       a missing or extra newline, then for rows in the wrong order.

@@ -27,7 +27,8 @@ preamble:
       In this exercise you will build the game in layers: small types for discs, slots and moves; a
       board that stores the discs and can draw itself; a game that knows whose turn it is, which moves
       are legal, and how to make and take back a move; and the test for the end of the game. In the
-      extensions you will write players that choose moves, and a loop that plays a whole game.
+      extensions you will write players that choose moves, and a loop that plays a whole game through a
+      writer and a reader, with a set-up handshake first, which is the shape of the lab's `playGame`.
 
       This is a practice exercise written for this site. It is deliberately the same *kind* of program
       as the lab, in a different game with different rules, so that doing it is rehearsal and not a
@@ -516,101 +517,140 @@ parts:
     title: "Extension: the game loop"
     kind: extension
     spec: |
-      The last piece joins everything up into a program that plays a whole game: a person plays Red by
-      typing moves, and a `Player` plays Yellow.
+      The last piece joins everything up into a program that plays a whole game against another
+      program, or against a person at the keyboard. Your side is played by a `Player`; the other side's
+      moves arrive as lines of text.
 
-      A real program would read each line with `readln()`. Code that reads the keyboard is awkward to
-      test, so the loop takes the lines that *would* be typed as a list, and returns what it would
-      print as a list:
-
-      ```kotlin
-      fun playGame(input: List<String>, yellow: Player): List<String>
-      ```
-
-      The function starts a new game and repeats until the game is over.
-
-      - On Red's turn it takes the next line of input and parses it as a move. A line that is not a
-        legal move adds `"? "` followed by the line to the transcript, and it is still Red's turn.
-      - On Yellow's turn it asks `yellow` for a move.
-      - Each move made is added to the transcript in notation, such as `"Rd"`.
-      - When the game is over, the last line of the transcript is `"RED wins"`, `"YELLOW wins"` or
-        `"Draw"`.
-      - If the input runs out on Red's turn, the last line is `"Unfinished"`.
-
-      For example, with a Yellow that always plays in column `g`:
+      The function does not use the keyboard and screen directly. It is handed a writer to send lines
+      with and a reader to receive them from, so that a referee program, or a test, can sit on the
+      other end:
 
       ```kotlin
-      playGame(listOf("d", "x", "e"), alwaysG)   // ["Rd", "Yg", "? x", "Re", "Yg", "Unfinished"]
+      fun playGame(
+          colour: Char,
+          output: PrintWriter,
+          input: BufferedReader,
+          player: Player = GreedyPlayer(RandomPlayer(Random.Default)),
+      )
       ```
 
-      The tests for this part are the last two. Once they pass, a `main` that plays at the keyboard
-      is short: collect the lines with `generateSequence(::readlnOrNull).toList()`, call `playGame`,
-      and print each line of the result. Try it in IntelliJ, where there is a keyboard to read from.
+      `colour` is the side `player` takes: `'R'` for Red or `'Y'` for Yellow. Add
+      `import java.io.BufferedReader` and `import java.io.PrintWriter` at the top of the file, and a
+      constant `const val OPENING = "dd"`.
+
+      Everything the other side must see is sent with `output.println(...)`, and everything it sends is
+      read with `input.readLine()`, which returns `null` when there is nothing more. The exchange has a
+      fixed order.
+
+      1. **The opening.** Each game starts from an agreed opening: two column letters, Red's first disc
+         and then Yellow's first disc, such as `"dd"`. Because Red has the advantage of moving first,
+         Yellow proposes it. So if `colour` is `'Y'`, first send `OPENING`.
+      2. **Whichever colour you are**, then read one line: the opening that was actually agreed. Play
+         its two moves on a new game. Use the opening you *read*, even if you are Yellow and proposed a
+         different one; the referee is allowed to change it.
+      3. **The moves.** Red is now to move. Until the game is over: on your turn, ask `player` for a
+         move, make it, and send its column letter, such as `d`; on the other side's turn, read a line,
+         parse it as a move and make it.
+      4. Check whether the game is over after every move, yours and theirs, and stop as soon as it is.
+
+      If the input runs out, or a line is not a legal move (or the opening is not two playable
+      columns), the function stops without sending anything more.
+
+      Only the opening proposal and your own moves may be sent on `output`. Anything for a person to
+      read, such as the board or who won, goes to plain `println`, which the other program never sees.
+
+      For example, playing Yellow with a player that always chooses column `g`, when the other side
+      replies with the opening `ad` and then plays `a` and `b`:
+
+      ```kotlin
+      // received: "ad", "a", "b"        sent: "dd", "g", "g"
+      ```
+
+      The tests for this part are the last two. They connect `input` to a string with
+      `BufferedReader(StringReader(...))` and collect what is sent in a `StringWriter`.
     solution: |
-      The loop has the shape of every turn-based game: while not over, get a move, make it, record it.
-      The only complication is that Red's move can fail to parse, in which case the loop goes round
-      again without changing the game.
+      The loop has the shape of every turn-based game: while not over, get a move, make it. What is new
+      is where moves come from and go to, and the handshake before the first one.
 
       ```kotlin
-      fun playGame(input: List<String>, yellow: Player): List<String> {
+      import java.io.BufferedReader
+      import java.io.PrintWriter
+
+      const val OPENING = "dd"
+
+      fun playGame(
+          colour: Char,
+          output: PrintWriter,
+          input: BufferedReader,
+          player: Player = GreedyPlayer(RandomPlayer(Random.Default)),
+      ) {
+          // Handshake: Yellow proposes an opening; both sides then read the agreed one and use it.
+          if (colour == 'Y') output.println(OPENING)
+          val opening = input.readLine()?.trim() ?: return
+          if (opening.length != 2) return
           val game = Game()
-          val transcript = mutableListOf<String>()
-          val lines = input.iterator()
+          for (letter in opening) {
+              game.applyMove(game.parseMove(letter.toString()) ?: return)
+          }
+
+          val mine = if (colour == 'R') Disc.RED else Disc.YELLOW
           while (!game.isOver()) {
-              val move = if (game.turn == Disc.RED) {
-                  if (!lines.hasNext()) return transcript + "Unfinished"
-                  val line = lines.next()
-                  val typed = game.parseMove(line)
-                  if (typed == null) {
-                      transcript.add("? $line")
-                      continue
-                  }
-                  typed
+              if (game.turn == mine) {
+                  val move = player.chooseMove(game)
+                  game.applyMove(move)
+                  output.println(columnName(move.column))
               } else {
-                  yellow.chooseMove(game)
+                  val line = input.readLine() ?: return
+                  game.applyMove(game.parseMove(line) ?: return)
               }
-              game.applyMove(move)
-              transcript.add(move.notation())
           }
           val winner = game.board.winner()
-          transcript.add(if (winner == null) "Draw" else "${winner.name} wins")
-          return transcript
+          println(if (winner == null) "Draw" else "${winner.name} wins")   // for people, not the protocol
       }
       ```
 
-      An iterator remembers how far through the input it is, so there is no index to keep in step.
-      `continue` jumps back to the `while`, where it is still Red's turn because nothing was applied.
+      The proposal and the reading of the agreed opening are separate steps: the first depends on the
+      colour, the second does not. Yellow reads back what it may have just sent and uses whatever it
+      is given.
 
-      Everything the loop needs to know about the rules it asks the game: `isOver`, `turn`,
-      `parseMove`, `applyMove`. It never looks at the grid. That separation is what lets the same loop
-      run any pair of players, and it is what makes a function like this short enough to get right.
+      `?: return` handles the three ways the other side can let you down (no opening, no move, a move
+      that is not legal) without a single nested `if`. Because `parseMove` belongs to the game, an
+      illegal move and a malformed line are the same case.
 
-      At the keyboard:
+      The loop asks the game everything it needs to know about the rules: `isOver`, `turn`,
+      `parseMove`, `applyMove`. It never looks at the grid. `while (!game.isOver())` is tested again
+      after each single move, so the function stops at once whoever made the winning move.
+
+      The result is reported with `println`, not `output.println`: the other program would take
+      `"RED wins"` for a move. In a test, what was sent is exactly the proposal and the moves.
+
+      At the keyboard, connect the two streams to the console. The `true` makes the writer flush after
+      every `println`; without it the other side may wait for ever for a line that is sitting in a
+      buffer.
 
       ```kotlin
-      fun main() {
-          val lines = generateSequence(::readlnOrNull).toList()
-          playGame(lines, GreedyPlayer(RandomPlayer(Random(2026)))).forEach(::println)
+      fun main(args: Array<String>) {
+          playGame(args[0][0], PrintWriter(System.out, true), System.`in`.bufferedReader())
       }
       ```
 
-      This version reads all the input before it plays, which is fine for a script. To print the board
-      between turns, pass `playGame` a function that supplies the next line instead of a list.
-
 closing:
-  - title: Assessing yourself
+  - title: Checking your work
     md: |
-      This exercise is not marked by anyone. To judge your own attempt in the terms the lab uses:
+      This exercise is not marked by anyone, and neither is the lab it prepares you for. To check your
+      own attempt:
 
-      - Does the file **compile**? This matters more than anything else. In the lab, a submission that fails
-        to compile cannot score above an E, however much of it is right.
-      - How many of the Part 1 and Part 2 tests pass?
+      - Does the file **compile**? Nothing else can be checked until it does, and in the lab a program
+        that does not compile cannot be built into a jar or played.
+      - How many of the Part 1 to Part 4 tests pass?
       - Is the code tidy: short functions, helpers reused instead of repeated, constants instead of
         bare numbers, state kept private and in one place?
-      - Did you think of cases the tests do not cover? The upper bands in the lab ask for evidence of
-        testing of your own, and the top band for commented work beyond the basic exercise.
+      - Did you think of cases the tests do not cover, and write tests of your own for them? The lab
+        asks you to write the tests yourself, for each class in isolation.
+      - If you wrote the game loop: is anything sent on `output` that is not the opening or a move?
 
-      See the [technique page](#/week/week2/technique) for the grading bands as the lab states them.
+      See the [technique page](#/week/week2/technique) for how the lab itself is built, run and
+      submitted.
 
 given: { path: src/main/kotlin/Rules.kt, source: Rules.kt }
 starter: { path: src/main/kotlin/FourInARow.kt, source: FourInARow.starter.kt }
@@ -625,6 +665,10 @@ testFile:
   path: src/test/kotlin/FourInARowTest.kt
   className: FourInARowTest
   header: |
+    import java.io.BufferedReader
+    import java.io.PrintWriter
+    import java.io.StringReader
+    import java.io.StringWriter
     import kotlin.random.Random
     import kotlin.test.Test
     import kotlin.test.assertEquals
@@ -1048,36 +1092,44 @@ tests:
       assertEquals(Disc.YELLOW, game.turn)
 
   # ---- Extension: the game loop -------------------------------------------
-  - id: t2-loop-transcript
+  - id: t2-loop-handshake
     part: p6-loop
-    name: the loop records moves, reports bad lines and stops when the input runs out
+    name: the loop proposes an opening as Yellow, uses the agreed one, and sends only moves
     body: |
       val alwaysG = object : Player {
           override fun chooseMove(game: Game): Move = Move(game.turn, 6)
       }
-      assertEquals(listOf("Rd", "Yg", "Re", "Yg", "Unfinished"), playGame(listOf("d", "e"), alwaysG))
-      assertEquals(listOf("Unfinished"), playGame(emptyList(), alwaysG))
-      assertEquals(
-          listOf("Rd", "Yg", "? x", "? ", "? d3", "Re", "Yg", "Unfinished"),
-          playGame(listOf("d", "x", "", "d3", " e "), alwaysG),
-      )
-  - id: t2-loop-red-wins
-    part: p6-loop
-    name: the loop stops when either player wins and ignores the rest of the input
-    body: |
-      val alwaysG = object : Player {
-          override fun chooseMove(game: Game): Move = Move(game.turn, 6)
-      }
-      assertEquals(
-          listOf("Ra", "Yg", "Rb", "Yg", "Rc", "Yg", "Rd", "RED wins"),
-          playGame(listOf("a", "b", "c", "d", "e", "f"), alwaysG),
-      )
-      assertEquals(
-          listOf("Ra", "Yg", "Rb", "Yg", "Ra", "Yg", "Rb", "Yg", "YELLOW wins"),
-          playGame(listOf("a", "b", "a", "b", "c"), alwaysG),
-      )
       val leftmost = object : Player {
           override fun chooseMove(game: Game): Move = game.legalMoves().first()
       }
-      val transcript = playGame(listOf("a", "b", "c"), GreedyPlayer(leftmost))
-      assertEquals(listOf("Ra", "Ya", "Rb", "Ya", "Rc", "Yd", "Unfinished"), transcript)
+      fun sentBy(colour: Char, received: String, player: Player): List<String> {
+          val sent = StringWriter()
+          playGame(colour, PrintWriter(sent, true), BufferedReader(StringReader(received)), player)
+          return sent.toString().lines().filter { it.isNotEmpty() }
+      }
+      assertEquals(listOf("dd", "g", "g"), sentBy('Y', "ad\na\nb\n", alwaysG))
+      assertEquals(listOf("g", "g"), sentBy('R', "dd\ne\n", alwaysG))
+      assertEquals(listOf("dd", "a", "a"), sentBy('Y', "bc\nd\nd\n", leftmost))
+      assertEquals(listOf("dd"), sentBy('Y', "", alwaysG))
+      assertEquals(emptyList<String>(), sentBy('R', "d\n", alwaysG))
+      assertEquals(emptyList<String>(), sentBy('R', "dx\n", alwaysG))
+      assertEquals(listOf("g"), sentBy('R', "dd\nx\ne\n", alwaysG))
+  - id: t2-loop-stops
+    part: p6-loop
+    name: the loop stops as soon as either side wins
+    body: |
+      val alwaysG = object : Player {
+          override fun chooseMove(game: Game): Move = Move(game.turn, 6)
+      }
+      val leftmost = object : Player {
+          override fun chooseMove(game: Game): Move = game.legalMoves().first()
+      }
+      fun sentBy(colour: Char, received: String, player: Player): List<String> {
+          val sent = StringWriter()
+          playGame(colour, PrintWriter(sent, true), BufferedReader(StringReader(received)), player)
+          return sent.toString().lines().filter { it.isNotEmpty() }
+      }
+      // Red stacks four in column a and wins; the rest of the input is ignored.
+      assertEquals(listOf("a", "a", "a", "a"), sentBy('R', "gg\nf\nf\nf\nf\nf\n", leftmost))
+      // The other side completes four in column a; nothing is sent after that.
+      assertEquals(listOf("dd", "g", "g"), sentBy('Y', "ab\na\na\na\n", alwaysG))

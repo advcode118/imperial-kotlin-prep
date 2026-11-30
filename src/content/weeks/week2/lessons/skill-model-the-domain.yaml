@@ -3,7 +3,7 @@ summary: "Turning a game description into enums, data classes and classes: which
 blocks:
   - prose: |
       The first job in a game exercise is not writing an algorithm. It is reading the description and
-      deciding what types the program needs. A skeleton may hand you some of them, but you still have to
+      deciding what types the program needs. A specification may suggest some of them, but you still have to
       understand why each is the kind of type it is, because that decides how you use it.
 
       We will model a small invented game, **King's Crossing**. Two kings, red and blue, start in opposite
@@ -155,12 +155,16 @@ blocks:
             print(game)
         }
   - note:
-      title: The skeleton decides the names
+      title: In the lab
       md: |
-        In previous years' version of the exercise, the skeleton already declared most of these types:
-        an enum for the two colours, a position type, an enum of move kinds and a move data class, then a
-        board, a game and a player. Your job was mostly to fill them in. Check the 2026 skeleton and spec on
-        Scientia; use its names exactly, because the tests will.
+        The lab is written from scratch. The skeleton is nearly empty: `PawnRace.kt`, with a `main` to
+        leave alone and a `playGame` to write. The specification *suggests* a set of types (an enum for
+        the two colours, file and rank, a position, an enum of move kinds, an immutable move, a board, a
+        game and a player) and the [overview](#/week/week2) lists them. They are guidance: you may
+        design differently, provided `playGame` exchanges gaps and moves exactly as specified. The
+        split is the one on this page: positions and moves are values; the game is a thing with state;
+        and the board is whichever you choose, a value on the functional path or a thing with state on
+        the imperative one.
   - haskell: |
       The same split exists in Haskell, but there everything is a value: a game "changing" means a new game.
 

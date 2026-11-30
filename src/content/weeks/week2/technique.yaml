@@ -1,88 +1,181 @@
 intro: |
-  How to work through the lab itself. Sections marked **From the spec** restate what previous years'
-  specifications and the course's general rules say; the 2026 specification was not available when this
-  was written, so check each point against it on Scientia. Sections marked **General advice** are
-  suggestions from this site, not Imperial policy; if anything here disagrees with the specification, your
-  lecturers or your tutors, they are right.
+  How to work through the lab itself. Sections marked **From the spec** restate what this year's Pawn
+  Race specification says. Sections marked **General advice** are suggestions from this site, not
+  Imperial policy; if anything here disagrees with the specification, your lecturers or your tutors, they
+  are right.
 sections:
   - id: getting-the-code
-    title: Getting the skeleton
+    title: Getting the autorunner and the skeleton
     source: spec
     md: |
-      As for previous exercises, the skeleton should be in a GitLab repository created for you. The
-      pattern so far has been the one below; take the exact repository name from Scientia, and put your
-      own username in place of `<username>`:
+      Clone the autorunner repository first, go into it, and clone your own skeleton repository inside
+      it. Put your username in place of `<username>`:
 
       ```bash
-      git clone https://gitlab.doc.ic.ac.uk/lab2627_autumn/<exercise>_<username>.git
+      git clone https://gitlab.doc.ic.ac.uk/kgk/kotlinpawnrace_autorunner.git
+      cd kotlinpawnrace_autorunner
+      git clone https://gitlab.doc.ic.ac.uk/lab2627_autumn/kotlinpawnrace_<username>.git
       ```
 
-      Open the project in IntelliJ IDEA, as in Week 1. Read every provided file before writing anything:
-      the skeleton fixes the class names, the function signatures and the `toString` formats that the
-      tests expect, and those details have changed between years.
-  - id: build-script
-    title: Build script and LabTS
+      The skeleton is nearly empty, because the exercise is written from scratch. It provides
+      `PawnRace.kt` with a `main`, which you should avoid editing, and a `playGame` function, which the
+      autorunner needs and you must write. The classes on the [overview](#/week/week2) are a suggested
+      design. You may design the program another way, as long as `playGame` behaves exactly as specified.
+  - id: unassessed
+    title: Unassessed, but submitted
     source: spec
     md: |
-      Week 1's repository came with a `build.sh` to run before pushing, which compiled the code, ran the
-      tests and checked style. If this week's repository has one too, use it the same way:
+      This exercise is unassessed and unmarked. You are still expected to submit it through LabTS by the
+      deadline, Friday 4 December 2026 at 19:00, and the specification recommends that you try to
+      complete it. Commit often, with meaningful messages.
+
+      Scientia marks this exercise "AI not recommended": do not use AI tools to write your submission.
+
+      If you enter the tournament, the commit you submit through LabTS before the deadline is the one you
+      play with.
+  - id: io-protocol
+    title: The exact order of input and output
+    source: spec
+    md: |
+      `playGame(colour: Char, output: PrintWriter, input: BufferedReader)` is given the colour your
+      computer player takes. Everything the other side must see goes through `output.println(...)`, and
+      everything it sends is read with `input.readLine()`. An ordinary `println` is not sent to the
+      autorunner, so use it for prompts to a person, for drawing the board and for debugging.
+
+      1. **If you are Black**, first send the gaps you would like, as one two-letter string: the first
+         letter is White's gap and the second is Black's, for example `output.println("aa")`.
+      2. **Whichever colour you are**, then read the gaps with `input.readLine()`, White's first and then
+         Black's, and use *those*, even if you are Black and proposed different ones. The autorunner
+         hands back new gaps if the ones you sent have already been used.
+      3. The game starts. White moves first. When it is the other side's turn, read their move with
+         `input.readLine()`, in algebraic notation, and apply it to your own board. When it is your turn,
+         choose a move, apply it and send it with `output.println(move)`.
+      4. Check whether the game is over after every move, and stop the loop when it is.
+  - id: build-and-run
+    title: Building the jar and running the autorunner
+    source: spec
+    md: |
+      The autorunner runs a jar called `pawnrace.jar` in the root of your repository. From your `src`
+      folder:
 
       ```bash
-      ./build.sh
+      kotlinc . -include-runtime -d ../pawnrace.jar
       ```
 
-      Submission is through LabTS, as for previous exercises. LabTS tests what you have pushed to GitLab,
-      not what is on your laptop.
-  - id: grading
-    title: How lab exercises are graded
+      You can also build it as an IntelliJ artifact. Run it yourself with the colour your computer player
+      takes, and you play the other side at the terminal:
+
+      ```bash
+      java -jar pawnrace.jar W
+      ```
+
+      From the autorunner folder, just outside your repository:
+
+      ```bash
+      java -jar -ea pawnrace-autorunner.jar 0 kotlinpawnrace_<username>
+      java -jar -ea pawnrace-autorunner.jar 1 kotlinpawnrace_<username>
+      java -jar -ea pawnrace-autorunner.jar 5 kotlinpawnrace_<username> kotlinpawnrace_<opponent>
+      ```
+
+      The first plays one game against the autorunner's own random player. The second plays your player
+      against a copy of itself for one round; the number is the number of rounds. The third plays five
+      rounds against another student's `pawnrace.jar`. The autorunner decides which colour you play.
+  - id: testing
+    title: What to test
     source: spec
     md: |
-      Week 1's specification gave the general scheme for laboratory exercises, and previous years' Pawn
-      Race used the same one. Check the 2026 specification for any change.
+      Write tests for every class except `PawnRace`, each testing one piece of behaviour in isolation.
+      The specification's examples are whether a move can be correctly applied and unapplied on a board,
+      and whether the current player is always updated correctly, both when applying and when unapplying.
+      `playGame` itself is tested by running the autorunner or by playing through `main`.
+  - id: tournament
+    title: The tournament
+    source: spec
+    md: |
+      There is an optional knock-out tournament on Friday 11 December 2026, the last day of term, open to
+      all first-year students, with prizes for the top four. The sign-up form linked from the
+      specification closes on 4 December 2026 at 19:00.
 
-      | Grade | Description |
-      | --- | --- |
-      | F – E | Very little to no attempt made. Submissions that fail to compile cannot score above an E. |
-      | D – C | Implementations of most functions attempted; solutions may not be correct, or may not have a good style. |
-      | B | Implementations of all functions attempted, and solutions are mostly correct. Code style is generally good. |
-      | A | There are no obvious deficiencies in the solution or the student's coding style. In addition, there is evidence of productive testing. |
-      | A* | As for an A, plus additional work beyond the basic spec, e.g. considering (and clearly commenting) interesting variations or extensions to the given functions, e.g. based on the student's own research. |
+      - A round is the best of five games. A win is 2 points and a draw is 1 point each. Colours are
+        random in the first game and swap after each game.
+      - Black chooses both gaps. A player may not choose the same set-up, or its mirror image, twice in
+        a round, and may choose gaps directly opposite each other at most once per round.
+      - Sending an invalid move, or refusing a valid move from the other player, loses the game.
+      - Every move must be sent within **5 seconds**.
+      - Only the Kotlin and Java standard libraries are allowed: no external code, in particular no AI
+        or chess libraries.
+      - Up to 1 MB of pre-computed data, read from files kept with or inside your jar.
+      - If you use threads, at most `Runtime.getRuntime().availableProcessors() / 2 - 1` at once.
+      - No network connections, no exiting the program from your code, no running other programs, and
+        no writing or deleting files.
+      - The top four players' code is inspected afterwards, and they may be asked to explain it.
+  - id: extensions
+    title: The extension - a better player
+    source: spec
+    md: |
+      The extension is a player that is better than random. The specification's starting suggestion is
+      to try each valid move, check whether you now have a passed pawn, and take the move back (or return
+      to the previous board) if not, falling back to a random move when nothing stands out. From there
+      you can add functions that analyse the position, or look further ahead.
 
-      Three things follow directly from the table:
+      The specification describes some ideas worth knowing, in words:
 
-      - **It must compile.** A submission that does not compile cannot score above an E.
-      - **An A needs evidence of productive testing.** This week there is a lot to test: parsing, move
-        generation at the edges of the board, undo, the end of the game.
-      - **An A\* needs extra work, clearly commented.** In previous years the natural place was the
-        player: a strategy better than random, explained in comments.
+      - **Pawn chains.** A pawn defended by another pawn diagonally behind it: capture it and you are
+        recaptured. A chain's weakest point is usually its back.
+      - **Blocking moves.** Standing directly in front of an opposing pawn stops it, and can stop the
+        pawn behind it too.
+      - **Zugzwang.** Having to move when every move is bad; a player cannot pass. Stalemate is often
+        near.
+      - **Passed pawns.** A pawn with no opposing pawn on its own file or the files beside it, so it
+        can be neither blocked nor captured. Having one does not excuse you from defending.
+      - **Isolated pawns.** A pawn with no pawn of its own colour beside it, which cannot be part of a
+        chain.
   - id: keep-compiling
     title: Keep it compiling
     source: advice
     md: |
-      The compile rule matters more this week, because the classes depend on each other: a half-finished
-      `Board` stops `Game`, `Player` and every test from compiling.
+      The classes depend on each other: a half-finished `Board` stops `Game`, `Player` and every test
+      from compiling, and a jar cannot be built from code that does not compile.
 
       - Leave `TODO()` in any function you have not written yet. It compiles; a half-written expression
         does not.
-      - Write a function's signature with a `TODO()` body before uncommenting a test that calls it.
+      - Write a function's signature with a `TODO()` body before writing a test that calls it.
       - If you are stuck near the deadline, get back to a compiling state, run the tests, and push that.
+  - id: choose-a-path
+    title: Choose functional or imperative early
+    source: advice
+    md: |
+      The choice shapes `Board` and `Game`, so make it before writing either.
+
+      - **Functional.** The board never changes; `move` returns a new one and the game keeps the last
+        move. There is nothing to undo, which removes a whole class of bugs, at the cost of building a
+        new board for each position.
+      - **Imperative.** One board is changed in place and the game keeps a stack of moves so that each
+        can be unapplied. It is faster when looking many moves ahead, but every change must be reversed
+        exactly.
+
+      [Applying and undoing moves](#/week/week2/lesson/skill-apply-undo) works through both in another
+      game.
   - id: order-of-work
     title: A sensible order of work
     source: advice
     md: |
       Build from the bottom up, so that each layer is tested before the next one uses it:
 
-      1. **The model.** The colour enum and its `opposite()`, positions and their conversion from and to
+      1. **The model.** The colour enum and its opposite, positions and their conversion from and to
          strings such as "e4", the move type and the move class with its `toString`. These are small and
          everything else uses them.
-      2. **The board.** Setting it up from the gaps, looking up a square, moving a piece, and `toString`.
+      2. **The board.** Setting it up from the gaps, looking up a square, applying a move, and `toString`.
          Get the drawing exactly right early: it is the easiest thing to test and the best way to see
          what your code is doing.
-      3. **Moves.** Generating the legal moves for one side, then applying and undoing them, with a
-         history. Test the edges: the side files, the first move, captures, the special cases.
-      4. **The game.** Whose turn it is, parsing a typed move, and detecting the end.
-      5. **The player.** Random first, then anything cleverer.
-      6. **`main`.** Whatever the specification asks for to play through standard input and output.
+      3. **Moves.** Generating the valid moves for one side, then applying them (and unapplying them, on
+         the imperative path). Test the edges: the side files, the first move, captures, *en passant*,
+         and that there are 14 moves from the start.
+      4. **The game.** Whose turn it is, parsing a move from its notation, and detecting the end.
+      5. **The player.** Random first.
+      6. **`playGame`.** The exchange of gaps and moves, exactly in the specified order. Run it against
+         the autorunner's random player before going further.
+      7. **A better player**, if you want one.
   - id: test-as-you-go
     title: Test as you go
     source: advice
@@ -90,33 +183,36 @@ sections:
       Write a test each time you finish a function, not at the end. Set up a small position, call the
       function, and compare with what you worked out by hand. Two kinds of test pay for themselves:
 
-      - **Apply then undo.** After applying a move and undoing it, the board's `toString`, the side to
-        move and the history should all be exactly as before. One such test catches a whole class of bugs.
+      - **Apply then unapply.** After applying a move and unapplying it, the board's `toString` and the
+        player to move should be exactly as before. One such test catches a whole class of bugs.
       - **The board as a picture.** Compare `toString()` with a multi-line string written out in the test
         (use `trimIndent()`), so that a failure shows you the whole board.
 
-      See [Classes in depth](#/week/week2/lesson/classes-deeper) for overriding `toString`.
+      See [Testing stateful code](#/week/week2/lesson/testing-state).
+  - id: protocol-discipline
+    title: Keep the protocol channel clean
+    source: advice
+    md: |
+      The other side reads every line you send on `output` as a gap string or a move. One stray line
+      there, such as a prompt or a debugging message, will be taken for an invalid move. Decide once
+      which channel each message belongs to: protocol on `output`, everything else on `println`.
+
+      If your moves never seem to arrive, check that the writer is being flushed. See
+      [Input, output and main](#/week/week2/lesson/io-and-main).
   - id: seed-randomness
-    title: Seed your randomness
+    title: Seed your randomness in tests
     source: advice
     md: |
       A random player that chooses differently on every run makes a bug impossible to reproduce. Give the
       player a `kotlin.random.Random` made from a fixed seed in tests, so that the same seed gives the same
-      game every time. Use an unseeded one, if you want, only when actually playing.
-  - id: play-yourself
-    title: Play against yourself
-    source: advice
-    md: |
-      Once moves can be applied, write a few lines that let two players (or you and a random player) play a
-      whole game, printing the board after every move. Watching a game is the quickest way to find moves
-      that should be legal and are not, or the reverse. Do this before trying to make the player clever.
+      game every time. Use an unseeded one when actually playing.
   - id: commit-before-ai
-    title: Commit a working version before trying AI
+    title: Commit a working version before trying a better player
     source: advice
     md: |
-      Before you start on a smarter player, make sure everything the specification requires works, its
-      tests pass, and that version is committed and pushed. A clever player is A\* material; a working game
-      is what the grade bands up to A are about.
+      Before you start on a smarter player, make sure the game is complete, a full game against the
+      autorunner finishes without an invalid move, your tests pass, and that version is committed and
+      pushed.
 
       ```bash
       git add -A
@@ -124,16 +220,19 @@ sections:
       git push
       ```
 
-      Then work on the strategy in small, committed steps, so that you can always return to a version that
-      compiles.
+      Then work on the strategy in small, committed steps, so that you can always return to a version
+      that plays legally. In the tournament an invalid move loses the game, so a correct random player
+      beats a clever one with a bug.
   - id: time-box-ai
-    title: Time-box the AI
+    title: Respect the clock, and your own time
     source: advice
     md: |
-      Player strategies are a bottomless pit. Decide in advance how long you will spend (an evening, say),
-      start with simple rules ("win if you can, otherwise don't lose a piece for nothing"), and stop when the
-      time is up. Comment what the strategy does and why: for an A\*, the specification asks for extra work
-      that is clearly commented, and a reader cannot give credit for an idea they cannot see.
+      Five seconds per move is a hard limit, and the tournament machine is not yours. Leave a wide
+      margin: always have a valid move ready before looking deeper, and stop searching well before the
+      limit. Measure how long your player takes on your own machine.
+
+      Player strategies are also a bottomless pit. Decide in advance how long you will spend, start with
+      simple rules, and comment what the strategy does and why.
   - id: style
     title: Style
     source: advice

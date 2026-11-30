@@ -96,7 +96,7 @@ function Workbench({ p, week }: { p: PrePpt; week: LoadedWeek }) {
   const sections: [string, string, boolean][] = [
     ['brief', 'Brief', false],
     ...p.parts.map((x, i): [string, string, boolean] => [x.id, `${i + 1}. ${shortTitle(x.title)}`, !!progress.parts[x.id]]),
-    ['assess', 'Assessment', false],
+    ['assess', p.closing.some((c) => /assess/i.test(c.title)) ? 'Assessment' : 'Review', false],
   ]
 
   return (

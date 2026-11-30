@@ -1,5 +1,5 @@
 title: Applying and undoing moves
-summary: "Making a move, recording it on a history stack, and unmaking it exactly; what a move must remember; why undo is what makes looking ahead possible."
+summary: "Two ways to manage a changing game: a mutable board with a history stack and an exact undo, or immutable positions where each move builds a new one."
 blocks:
   - prose: |
       A game object changes as it is played: pieces move, pieces disappear, the turn passes. Being able to
@@ -190,13 +190,75 @@ blocks:
       position (its `toString`, the side to play, the length of the history), apply a move, undo it, and
       check that all of them are back. Do it for an ordinary move *and* for a capture, and for two moves
       undone in a row.
+  - prose: |
+      ## The other path: never change anything
+
+      Everything above is the **imperative** path: one board, changed in place, with a stack so the
+      changes can be reversed. The **functional** path avoids undo altogether. The board is immutable;
+      applying a move builds a *new* board and leaves the old one alone, and applying a move to a game
+      returns a new game. A game is then a sequence of positions, each still intact, and "taking a move
+      back" is simply going on using the earlier value.
+
+      With nothing to reverse, the game does not need a history either. It keeps only what the rules
+      need to know about the past, which is often just the last move.
+
+      Below, tokens stand in a row of four squares. The row and the game are data classes whose
+      properties are all `val`.
+  - example:
+      title: Immutable positions, and looking ahead without undo
+      code: |
+        data class Row(val cells: List<Char>) {
+            /** A new row with the token on `from` moved to `to`, replacing anything there. */
+            fun move(from: Int, to: Int): Row =
+                Row(cells.mapIndexed { i, c ->
+                    when (i) {
+                        from -> '.'
+                        to -> cells[from]
+                        else -> c
+                    }
+                })
+
+            override fun toString(): String = cells.joinToString("")
+        }
+
+        data class Game(val row: Row, val redToMove: Boolean = true, val lastMove: Pair<Int, Int>? = null) {
+            fun applyMove(from: Int, to: Int): Game = Game(row.move(from, to), !redToMove, from to to)
+        }
+
+        fun main() {
+            val start = Game(Row("R..B".toList()))
+            val second = start.applyMove(0, 1)
+            val third = second.applyMove(3, 1)      // Blue captures
+
+            println("${start.row}  ${second.row}  ${third.row}")
+            println("${start.redToMove} ${second.redToMove} ${third.lastMove}")
+
+            // Looking ahead: try three moves from the start. Nothing needs putting back.
+            println(listOf(1, 2, 3).map { start.applyMove(0, it).row.toString() })
+            println(start.row)
+        }
+  - prose: |
+      | | Imperative | Functional |
+      | --- | --- | --- |
+      | Board | one, mutable | a new one per move, immutable |
+      | Applying a move | changes the board, pushes the move on a stack | returns a new board and a new game |
+      | Taking a move back | pop the stack and reverse every change | keep using the old value |
+      | What the game remembers | every move played | only the last move |
+      | Main risk | an undo that does not restore everything | none of that kind; more copying |
+
+      Choose one path and stay on it. Mixing them, such as a "new" board that shares its rows with the
+      old one, gives the bugs of both. See *Arrays and grids* on copying without aliasing.
   - note:
       title: In the lab
       md: |
-        In previous years' version of the exercise, the game class had a move history and functions to apply
-        and to undo a move, and some moves changed more than one square (a capture *en passant* removes a
-        pawn from a square the moving pawn does not land on). Whatever the 2026 names are, the three rules
-        above apply: record enough, use the history as a stack, reverse everything. Check the spec on Scientia.
+        The specification offers both paths, and you pick one. On the functional path the board is
+        immutable, `move` returns a new board, and the game's constructor takes the board, the player to
+        move and the last move; only a double step actually needs remembering, because it is what makes
+        *en passant* possible. On the imperative path the board is mutable and the game holds a stack of
+        every move played, with an `unapplyMove()` that pops the last move, reverses it on the board and
+        hands the turn back; at the starting position it does nothing. In both, `applyMove` passes the
+        turn to the opponent. A capture *en passant* removes a pawn from a square the moving pawn does
+        not land on, which is why the move records its type.
   - haskell: |
       In Haskell you never need undo: positions are immutable, so "looking ahead" just builds a new position
       and the old one is still there.
@@ -205,7 +267,7 @@ blocks:
       results = [ evaluate (apply m pos) | m <- legalMoves pos ]   -- pos is untouched
       ```
 
-      Kotlin can work that way too, with copying. Mutation plus undo is the alternative that avoids building a
+      Kotlin's functional path is exactly that. Mutation plus undo is the alternative that avoids building a
       new board for every position: you pay for it by having to reverse every change exactly, which is why it
       needs tests.
   - check:

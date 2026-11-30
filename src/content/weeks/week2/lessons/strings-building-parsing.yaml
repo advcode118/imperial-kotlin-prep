@@ -116,8 +116,48 @@ blocks:
       is the pay-off of checking the shape first. Even so, a parser for game moves usually has a second
       stage: the text can be well-formed but describe a move that is not legal right now. A common
       design is to parse the text into a candidate and then look for it among the legal moves, returning
-      `null` if it is not there. In previous years' version of the exercise moves were written in a short
-      chess-like notation; check the 2026 spec on Scientia for the exact format your game must accept.
+      `null` if it is not there.
+
+      ## Short notation: leaving out what can be worked out
+
+      `B2-D4` says everything. Many games use a shorter notation that gives only what is needed to
+      identify the move, because the position supplies the rest. This week's lab uses a subset of
+      chess's standard algebraic notation: a straight move is written as just the square moved to, such
+      as `b4`, and a capture as the file moved from, an `x`, and the square moved to, such as `bxc6`.
+
+      A short notation changes how you parse. The text alone does not say where the piece came from, so
+      it cannot be turned into a move without the position. The simplest reliable method uses two things
+      you already have: the list of valid moves, and each move's `toString`. **Find the valid move
+      whose text is the text you were given.** If there is none, the answer is `null`, which deals with
+      malformed text and illegal moves in one step.
+
+      The example is an invented game on a single track of squares `a` to `h`. A piece slides to an
+      empty square, written as the target (`d`), or captures, written as origin, `x`, target (`bxd`).
+  - example:
+      title: Parsing by matching against the valid moves
+      code: |
+        data class Slide(val from: Char, val to: Char, val captures: Boolean) {
+            override fun toString(): String = if (captures) "${from}x$to" else "$to"
+        }
+
+        fun parseSlide(text: String, valid: List<Slide>): Slide? {
+            val wanted = text.trim().lowercase()
+            return valid.firstOrNull { it.toString() == wanted }
+        }
+
+        fun main() {
+            val valid = listOf(Slide('b', 'c', false), Slide('b', 'd', true), Slide('f', 'e', false))
+            println(valid)
+            println(parseSlide("c", valid))
+            println(parseSlide(" BxD ", valid))
+            println(parseSlide("d", valid))      // d is occupied: only the capture goes there
+            println(parseSlide("b-c", valid))    // not this game's notation
+        }
+  - prose: |
+      The writer and the parser cannot disagree, because the parser *uses* the writer. The cost is that
+      the notation must be unambiguous: two valid moves must never have the same text. In the lab, the
+      suggested `parseMove(san)` belongs to the game for exactly this reason: it needs the board, and
+      the last move, to know which moves are valid.
   - haskell: |
       | Haskell | Kotlin |
       | --- | --- |

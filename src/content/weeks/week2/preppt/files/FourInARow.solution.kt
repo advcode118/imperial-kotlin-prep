@@ -1,3 +1,5 @@
+import java.io.BufferedReader
+import java.io.PrintWriter
 import kotlin.random.Random
 
 // Four in a Row: reference solution.
@@ -197,32 +199,38 @@ class GreedyPlayer(private val fallback: Player) : Player {
 // Extension: the game loop
 // ---------------------------------------------------------------------------
 
+const val OPENING = "dd"
+
 /**
- * Plays a game in which Red's moves are typed, one per line of input, and Yellow is a Player.
- * Returns the transcript: each move in notation, "? line" for a line that is not a legal move,
- * and a last line saying how the game ended.
+ * Plays a game against whoever is on the other end of the two streams. `colour` ('R' or 'Y') is the
+ * side `player` takes. Only the opening proposal and this side's moves are sent on `output`.
  */
-fun playGame(input: List<String>, yellow: Player): List<String> {
+fun playGame(
+    colour: Char,
+    output: PrintWriter,
+    input: BufferedReader,
+    player: Player = GreedyPlayer(RandomPlayer(Random.Default)),
+) {
+    // Handshake: Yellow proposes an opening; both sides then read the agreed one and use it.
+    if (colour == 'Y') output.println(OPENING)
+    val opening = input.readLine()?.trim() ?: return
+    if (opening.length != 2) return
     val game = Game()
-    val transcript = mutableListOf<String>()
-    val lines = input.iterator()
+    for (letter in opening) {
+        game.applyMove(game.parseMove(letter.toString()) ?: return)
+    }
+
+    val mine = if (colour == 'R') Disc.RED else Disc.YELLOW
     while (!game.isOver()) {
-        val move = if (game.turn == Disc.RED) {
-            if (!lines.hasNext()) return transcript + "Unfinished"
-            val line = lines.next()
-            val typed = game.parseMove(line)
-            if (typed == null) {
-                transcript.add("? $line")
-                continue
-            }
-            typed
+        if (game.turn == mine) {
+            val move = player.chooseMove(game)
+            game.applyMove(move)
+            output.println(columnName(move.column))
         } else {
-            yellow.chooseMove(game)
+            val line = input.readLine() ?: return
+            game.applyMove(game.parseMove(line) ?: return)
         }
-        game.applyMove(move)
-        transcript.add(move.notation())
     }
     val winner = game.board.winner()
-    transcript.add(if (winner == null) "Draw" else "${winner.name} wins")
-    return transcript
+    println(if (winner == null) "Draw" else "${winner.name} wins")   // for people, not the protocol
 }

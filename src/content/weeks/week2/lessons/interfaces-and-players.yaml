@@ -72,6 +72,9 @@ blocks:
 
       `nextInt(until)` gives `0` up to but not including `until`; `nextInt(from, until)` gives `from` up
       to but not including `until`; `list.random(random)` picks an element using your generator.
+
+      A range can pick from itself: `(0 until n).random()` is a random index from `0` to `n - 1`, using
+      the default generator, and `(0 until n).random(random)` does the same with yours.
   - example:
       title: Same seed, same choices
       code: |
@@ -130,6 +133,17 @@ blocks:
             for (p in players) println("${p.name} takes ${p.take(2)} of 2")
             println(Fixed.MAX)
         }
+  - note:
+      title: In the lab
+      md: |
+        The lab's suggested `Player` is a single **class**, not an interface. It is constructed with its
+        piece (so it knows its colour) and its opponent, which is a nullable `var` defaulting to `null`:
+        two players each refer to the other, so one must be created before the other exists and be told
+        its opponent afterwards. It can list its pawns and its valid moves, and its `makeMove(game)`
+        chooses a move and applies it through the game, at first at random with `(0 until n).random()`.
+        The person or program on the other side is not a `Player` subclass at all: their moves arrive as
+        text through `playGame`. An interface is still how you would try several strategies against each
+        other, and you are free to design it that way.
   - haskell: |
       An interface is close to a record of functions, or a typeclass with one instance per strategy.
 

@@ -329,7 +329,7 @@
   lesson: classes-deeper
   prompt: |
     In a draughts-like game, a `Square` prints as its name (`Square(1, 2)` is `b3`: column letter from `a`, row number from 1), and a
-    `Hop` prints as `b3-c4` for a plain move or `b3xd5` for a capture. Override both `toString`s.
+    `Hop` prints in full, as `b3-c4` for a plain move or `b3xd5` for a capture. Override both `toString`s.
   starter: |
     data class Square(val col: Int, val row: Int) {
         override fun toString(): String = TODO()
@@ -352,7 +352,7 @@
     - { name: "plain move", actual: "Hop(Square(1, 2), Square(2, 3), false).toString()", expected: '"b3-c4"' }
     - { name: "capture", actual: "Hop(Square(1, 2), Square(3, 4), true).toString()", expected: '"b3xd5"' }
     - { name: "inside a list", actual: "listOf(Hop(Square(0, 0), Square(1, 1), false)).toString()", expected: '"[a1-b2]"' }
-  explanation: "Overriding `toString` in a data class replaces the generated `Square(col=1, row=2)` but keeps `equals`, `hashCode` and `copy`. `Hop` can use `$from` because a template calls the square's own `toString`, and so does printing a list."
+  explanation: "Overriding `toString` in a data class replaces the generated `Square(col=1, row=2)` but keeps `equals`, `hashCode` and `copy`. `Hop` can use `$from` because a template calls the square's own `toString`, and so does printing a list. This game writes both squares; a shorter notation, like the lab's, leaves out whatever the position makes obvious (see *A short notation, written and parsed*)."
 
 - id: p2-all-moves
   type: write

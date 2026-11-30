@@ -256,3 +256,18 @@
     - { name: "last of three", actual: "Last().choose(listOf(5, 2, 9))", expected: "9" }
     - { name: "used through the interface", actual: "listOf<Chooser>(Lowest(), Last()).map { it.choose(listOf(4, 1, 3)) }", expected: "listOf(1, 3)" }
   explanation: "Each class promises the interface's function with `override`. Code that only knows about `Chooser` can then use either one, which is how a game can be played by any kind of player."
+
+- id: w2-square-any-case
+  type: fill
+  title: A square name in either case
+  lesson: chars-and-coordinates
+  prompt: "Square names may be typed with a capital or a small letter. Fill the blank so that both forms give the same column, and the program prints `2 2 7`."
+  code: |
+    fun column(name: String): Int = name[0]____ - 'a'
+
+    fun main() {
+        println("${column("c5")} ${column("C5")} ${column("H1")}")
+    }
+  accepted: [".lowercaseChar()", ".lowercase()[0]"]
+  expectedOutput: "2 2 7"
+  explanation: "`'C' - 'a'` is negative, because capitals come before small letters in the character table. Converting the letter first means the rest of the function needs no second case. Write names back in one form only."
