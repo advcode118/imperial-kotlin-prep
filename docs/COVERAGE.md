@@ -37,3 +37,33 @@ a drill, if any id here does not exist, or if this file is out of date.
 - Drill types: write-a-function 23, predict-the-output 11, fill-in-the-blank 7, multiple choice 7.
 - Drills cited in the table: 47 of 48. Not cited (general practice): `w-is-pass`.
 - Pre-PPT exercise: 5 parts (3 core, 2 extension), 27 tests (Part 1: URLs: 10; Part 1: Handlers: 5; Part 2: Routing: 4; Extension: configurable routing: 3; Extension: filters: 5).
+
+## week2
+
+| Concept the real exercise needs | Lesson(s) | Drill ids | Pre-PPT part |
+| --- | --- | --- | --- |
+| **Enums with behaviour**<br>An enum for the two sides with an `opposite()` function, an enum of move kinds, exhaustive `when` over an enum without `else`, and `entries`, `name`, `ordinal`. | Enums with behaviour<br>Modelling the domain | `w2-enum-opposite`, `w2-enum-entries`, `s2-enum-when` | Part 1: Discs, columns and moves |
+| **Classes, data classes and invariants**<br>Choosing a data class for values (positions, moves) and a class for things with state (board, game); `init` with `require`, computed properties, `private` members and overriding `toString`. | Classes in depth<br>Modelling the domain | `w2-data-copy`, `s2-require-range`, `x2-class-vs-data`, `p2-move-to-string` | Part 1: Discs, columns and moves<br>Part 1: The board |
+| **Coordinates and Char arithmetic**<br>Turning a square name such as "c5" into 0-based column and row with `c - 'a'` and `digitToInt()`, back again with `'a' + col`, and rejecting anything off the board with ranges. | Characters and coordinates | `w2-char-offset`, `s2-parse-square`, `s2-square-name`, `p2-parse-coordinate` | Part 1: Discs, columns and moves |
+| **Two-dimensional grids**<br>An `Array<Array<T?>>` board: creating it with `Array(n) { arrayOfNulls(n) }`, indexing `[row][col]`, walking it with `indices` and `forEachIndexed`, and copying it without aliasing rows. | Arrays and grids | `w2-grid-index`, `s2-count-in-grid`, `x2-grid-copy`, `p2-column-drop` | Part 1: The board |
+| **Mutable state and history**<br>A `MutableList` of moves used as a stack (`add`, `removeLast`, `lastOrNull`), read-only views, and the aliasing mistakes that mutable collections make possible. | Mutable collections<br>Applying and undoing moves | `w2-remove-last`, `s2-history-stack`, `x2-aliasing` | Part 2: The game |
+| **Collection pipelines for move generation**<br>Building the list of legal moves with `flatMap`, `mapNotNull`, `filter` and `any`/`none`, including the edge of the board and squares that are blocked. | Collection pipelines<br>Generating legal moves | `w2-flatmap`, `s2-neighbours`, `x2-knight-moves`, `p2-rook-moves`, `p2-all-moves` | Part 2: The game |
+| **Rendering a board as text**<br>`buildString`, `appendLine`, `joinToString` and `padStart` to draw a grid with row and column labels, exactly as a test expects. | Strings: building and parsing<br>Arrays and grids | `w2-join-row`, `s2-render-grid`, `p2-render-labelled` | Part 1: The board |
+| **Parsing move strings**<br>Turning text typed by a person or sent by a tournament program into a move, and returning `null` for anything malformed or illegal: `length`, `split`, `toIntOrNull`, simple `Regex`. | Strings: building and parsing<br>Characters and coordinates | `s2-parse-command`, `x2-regex-move`, `p2-parse-move` | Part 2: The game |
+| **Interfaces and interchangeable players**<br>A player interface with several implementations (random, greedy), so the game can be played by any of them. | Interfaces and players<br>A simple AI (extension) | `w2-interface-impl`, `s2-strategy`, `x2-greedy-player` | Extension: players |
+| **Deterministic randomness**<br>`Random(seed)` so that a random player makes the same choices every run, which is what makes it testable. | Interfaces and players | `w2-seeded-random`, `s2-seeded-pick` | Extension: players |
+| **Game loop and input/output**<br>`main`, `readln()`/`readlnOrNull()` and `println`, with the loop written so that its logic can be tested without a keyboard. | Input, output and main | `w2-readln-null`, `x2-game-loop` | Extension: the game loop |
+| **Detecting the end of the game**<br>A win, a draw, or no legal moves for the side to play; a `winner()` that returns `null` when there is none. | Detecting the end of the game<br>Collection pipelines | `s2-line-of-three`, `x2-winner`, `p2-winner-four` | Part 2: The end of the game |
+| **Applying and undoing moves**<br>Making a move, recording it, and undoing it so that the board and the side to move are exactly as before; why undo is what makes looking ahead possible. | Applying and undoing moves<br>Mutable collections | `s2-apply-undo`, `p2-undo-restores` | Part 2: The game |
+| **Testing stateful code**<br>Arrange, act, assert on objects that change; `assertNull`, `assertFailsWith`; checking that apply-then-undo changes nothing; comparing a multi-line `toString` with `trimIndent()`. | Testing stateful code | `w2-assert-null`, `s2-trim-indent`, `x2-undo-test` | Part 1: The board<br>Part 2: The game |
+| **(Extension) Looking ahead**<br>A player that tries a move, looks at the result and undoes it; a brief, optional introduction to depth-limited minimax. | A simple AI (extension)<br>Applying and undoing moves | `x2-minimax-depth`, `p2-lookahead-win` | Extension: players |
+
+### Summary
+
+- Concepts: 15, each with at least one lesson and one drill.
+- Lessons: 15 (Foundations 10, PPT skills 5), every one linked from at least one concept.
+- Runnable lesson examples: 41; inline check questions: 30.
+- Drills: 46 (Warm-up 12, Standard 14, Stretch 10, PPT-strength 10).
+- Drill types: write-a-function 26, predict-the-output 8, fill-in-the-blank 6, multiple choice 6.
+- Drills cited in the table: 46 of 46.
+- Pre-PPT exercise: 6 parts (4 core, 2 extension), 30 tests (Part 1: Discs, columns and moves: 6; Part 1: The board: 5; Part 2: The game: 6; Part 2: The end of the game: 6; Extension: players: 5; Extension: the game loop: 2).

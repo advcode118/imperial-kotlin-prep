@@ -1,0 +1,1083 @@
+id: four-in-a-row
+title: Four in a Row
+subtitle: "A practice exercise with the same shape as this week's lab, in a different game. Allow two hours."
+durationMinutes: 120
+
+preamble:
+  - title: Aims
+    md: |
+      - To practise modelling a game with small types: an enum with behaviour, a data class with an
+        invariant, and coordinates read from strings.
+      - To store a board in a two-dimensional array of nullable values, change it, and draw it as text.
+      - To manage state that changes as a game is played: whose turn it is, a history of moves, and undo.
+      - To generate legal moves with a collection pipeline and to detect the end of the game.
+      - To rehearse the working method of a lab: one test at a time, always compiling.
+  - title: Introduction
+    md: |
+      **Four in a Row** is played on an upright board with seven columns and six rows. Two players, Red
+      and Yellow, take turns to drop one disc of their colour into a column that is not full. The disc
+      falls to the lowest empty slot in that column. Red moves first. The first player to get four of
+      their discs in an unbroken line, across, up or along a diagonal, wins. If the board fills up
+      before anyone does, the game is a draw.
+
+      Columns are written with the letters `a` to `g` from the left, and rows with the numbers `1` to
+      `6` from the bottom, so the bottom-left slot is `a1` and the top-right slot is `g6`. A move is
+      written as the column the disc goes into, such as `d`.
+
+      In this exercise you will build the game in layers: small types for discs, slots and moves; a
+      board that stores the discs and can draw itself; a game that knows whose turn it is, which moves
+      are legal, and how to make and take back a move; and the test for the end of the game. In the
+      extensions you will write players that choose moves, and a loop that plays a whole game.
+
+      This is a practice exercise written for this site. It is deliberately the same *kind* of program
+      as the lab, in a different game with different rules, so that doing it is rehearsal and not a
+      preview of the answers.
+  - title: Getting started
+    md: |
+      Everything you need is beside this text: the file you edit (`FourInARow.kt`), a provided file you
+      only read (`Rules.kt`), and the tests (`FourInARowTest.kt`). You can work entirely in the
+      browser. If you would rather practise in IntelliJ, download the starter project; its README
+      explains how to run the tests.
+
+      Only the first test is enabled to begin with. **Enable next test** is the equivalent of
+      uncommenting the next test in the file. The rhythm to practise is:
+
+      1. Enable one test and read it.
+      2. Run the tests and see it fail.
+      3. Write just enough code to make it pass.
+      4. Run *all* the enabled tests again.
+
+      Start the timer when you begin. Two hours is enough for Parts 1 and 2 with a little time for an
+      extension; do not look at a worked solution for a part until you have attempted it.
+
+      `Rules.kt` defines three constants and one type:
+
+      ```kotlin
+      const val ROWS = 6
+      const val COLUMNS = 7
+      const val CONNECT = 4
+
+      data class Slot(val row: Int, val column: Int)
+      ```
+
+      Inside the program both numbers in a `Slot` count from 0, with row 0 at the **bottom**: the slot
+      written `a1` is `Slot(0, 0)` and `g6` is `Slot(5, 6)`. Use the constants instead of writing 6, 7
+      and 4 in your code.
+
+      Many of the tests build a board from a picture with a helper, `boardOf`, defined at the top of
+      the test file. It reads the picture from the bottom row up and drops each disc into its column:
+
+      ```kotlin
+      val board = boardOf(
+          ". . . Y",
+          "R R . Y",
+      )
+      ```
+
+parts:
+  - id: p1-model
+    title: "Part 1: Discs, columns and moves"
+    kind: core
+    spec: |
+      Start with the small types and the functions that turn text into positions.
+
+      **Discs.** `Disc` is an enum with two values, `RED` and `YELLOW`, each with a `symbol` used when
+      the board is drawn. Complete the property `opposite`, which gives the other player's disc.
+
+      **Columns and slots.** Define these functions.
+
+      - `parseColumn()` takes a `String` and returns the column's index as an `Int?`: `"a"` is 0 and
+        `"g"` is 6. Anything else gives `null`: a letter beyond `g`, a capital letter, a digit, the
+        empty string, or more than one character.
+      - `columnName()` goes the other way: 0 is `'a'` and 6 is `'g'`.
+      - `parseSlot()` takes a `String` such as `"d3"`, a column letter followed by a row number, and
+        returns a `Slot?`. `"d3"` is `Slot(2, 3)`: row index 2, column index 3. Anything that is not
+        exactly a column letter followed by a row from 1 to 6 gives `null`.
+
+      A `Char` minus a `Char` is an `Int`, and a `Char` plus an `Int` is a `Char`. That is all the
+      arithmetic you need; do not write out a `when` with seven branches.
+
+      **Moves.** A `Move` is a data class holding the disc and the column index it is dropped into.
+
+      - Make it impossible to construct a `Move` whose column is not on the board: the constructor
+        should throw an `IllegalArgumentException`. This is what `require` in an `init` block is for.
+      - `notation()` returns the move as it is written down: the disc's symbol followed by the column
+        letter, so `Move(Disc.RED, 3).notation()` is `"Rd"`.
+
+      The tests for this part are the first six.
+    solution: |
+      `when` over an enum needs no `else`: the compiler knows there are only two cases, and would
+      complain if a third disc were ever added.
+
+      ```kotlin
+      val opposite: Disc
+          get() = when (this) {
+              RED -> YELLOW
+              YELLOW -> RED
+          }
+      ```
+
+      For a column, subtract `'a'` from the letter and check that the answer is on the board. Checking
+      the length first means `text[0]` is safe.
+
+      ```kotlin
+      fun parseColumn(text: String): Int? {
+          if (text.length != 1) return null
+          val column = text[0] - 'a'
+          return if (column in 0 until COLUMNS) column else null
+      }
+
+      fun columnName(column: Int): Char = 'a' + column
+      ```
+
+      A capital `'D'` comes before `'a'` in the character table, so `'D' - 'a'` is negative and the
+      range check rejects it without any special case. The same goes for digits.
+
+      `parseSlot` reuses `parseColumn` for its first character. `?: return null` passes a failure
+      straight on. The row is the second character minus `'1'`, because the row written `1` has
+      index 0.
+
+      ```kotlin
+      fun parseSlot(text: String): Slot? {
+          if (text.length != 2) return null
+          val column = parseColumn(text.take(1)) ?: return null
+          val row = text[1] - '1'
+          return if (row in 0 until ROWS) Slot(row, column) else null
+      }
+      ```
+
+      The invariant goes in `init`, which runs every time a `Move` is constructed, so no other code
+      ever has to wonder whether a move's column exists.
+
+      ```kotlin
+      data class Move(val disc: Disc, val column: Int) {
+          init {
+              require(column in 0 until COLUMNS) { "There is no column $column" }
+          }
+
+          fun notation(): String = "${disc.symbol}${columnName(column)}"
+      }
+      ```
+
+      Because `Move` is a data class, two moves with the same disc and column are equal. The tests in
+      later parts rely on that when they compare lists of moves.
+
+  - id: p2-board
+    title: "Part 1: The board"
+    kind: core
+    spec: |
+      A `Board` stores which disc, if any, is in each slot. Keep the discs in a private
+      `Array<Array<Disc?>>` called `grid`, indexed `grid[row][column]` with row 0 at the bottom, where
+      `null` means the slot is empty. A new board is empty.
+
+      Complete the class.
+
+      - `board[slot]` (the `get` operator) returns the disc in a slot, or `null`.
+      - `height()` returns how many discs are in a column.
+      - `canDrop()` says whether a column has room for another disc.
+      - `drop()` puts a disc into a column. The disc lands in the lowest empty slot, and the function
+        returns the `Slot` where it landed. Dropping into a full column is a programming error: throw
+        an `IllegalArgumentException`.
+      - `lift()` is the reverse of `drop()`: it removes the top disc from a column and returns it.
+        Lifting from an empty column throws an `IllegalArgumentException`.
+      - `isFull()` says whether every column is full.
+      - `toString()` draws the board, top row first, with the row number at the start of each line and
+        the column letters underneath. An empty slot is drawn as `.` and a disc as its symbol, with one
+        space between slots. After Red, Yellow and Red have played `d`, `d` and `c`:
+
+      ```text
+      6 . . . . . . .
+      5 . . . . . . .
+      4 . . . . . . .
+      3 . . . . . . .
+      2 . . . Y . . .
+      1 . . R R . . .
+        a b c d e f g
+      ```
+
+      There are no spaces at the ends of lines and no newline after the last line. The test compares
+      against a raw string with `trimIndent()`, so a stray space will fail it: read the failure message
+      carefully when it does.
+
+      Leave `winner()` for Part 2. The tests for this part are the next five.
+    solution: |
+      The grid is six rows, each an array of seven nulls:
+
+      ```kotlin
+      private val grid: Array<Array<Disc?>> = Array(ROWS) { arrayOfNulls<Disc>(COLUMNS) }
+
+      operator fun get(slot: Slot): Disc? = grid[slot.row][slot.column]
+      ```
+
+      Discs fall, so a column never has a gap in it. The number of discs in a column is therefore also
+      the index of the row where the next one lands. Everything else follows from `height`.
+
+      ```kotlin
+      fun height(column: Int): Int = grid.count { row -> row[column] != null }
+
+      fun canDrop(column: Int): Boolean = height(column) < ROWS
+
+      fun drop(disc: Disc, column: Int): Slot {
+          require(canDrop(column)) { "Column ${columnName(column)} is full" }
+          val row = height(column)
+          grid[row][column] = disc
+          return Slot(row, column)
+      }
+
+      fun lift(column: Int): Disc {
+          val row = height(column) - 1
+          val disc = requireNotNull(grid.getOrNull(row)?.get(column)) { "Column ${columnName(column)} is empty" }
+          grid[row][column] = null
+          return disc
+      }
+
+      fun isFull(): Boolean = (0 until COLUMNS).none { canDrop(it) }
+      ```
+
+      In `lift`, an empty column makes `row` equal to -1. `getOrNull(-1)` is `null`, so
+      `requireNotNull` throws, and the same line also turns the `Disc?` into a `Disc` for the return.
+
+      For `toString`, build a list of lines and join it. Rows are drawn from the top, so count down.
+      `joinToString` puts the separator *between* items, which is what keeps spaces off the ends.
+
+      ```kotlin
+      override fun toString(): String {
+          val rows = (ROWS - 1 downTo 0).map { row ->
+              "${row + 1} " + grid[row].joinToString(" ") { disc -> disc?.symbol?.toString() ?: "." }
+          }
+          val labels = "  " + (0 until COLUMNS).joinToString(" ") { columnName(it).toString() }
+          return (rows + labels).joinToString("\n")
+      }
+      ```
+
+      `grid` is private, and nothing returns it. The only ways to change a board are `drop` and
+      `lift`, so a board can never hold a floating disc.
+
+  - id: p3-game
+    title: "Part 2: The game"
+    kind: core
+    spec: |
+      A `Board` knows where the discs are. A `Game` knows the rules of play: whose turn it is, what has
+      happened so far, and which moves are allowed. It owns a `Board` and a private `MutableList<Move>`
+      called `history`.
+
+      Complete the class.
+
+      - `moves` is the history as a read-only `List<Move>`, oldest first.
+      - `turn` is the disc of the player to move. Red moves first and the players alternate. Work it
+        out from the history; do not store it in a second variable that could disagree.
+      - `legalMoves()` returns one `Move` for the player to move for each column that is not full, in
+        order from `a` to `g`.
+      - `parseMove()` turns what a player types into a move for the player whose turn it is. `"d"`
+        is that player dropping a disc into column d. Spaces around the letter are ignored. The result
+        is `null` if the text is not a column, or if the move is not legal because the column is full.
+      - `applyMove()` makes a move: the disc goes onto the board and the move onto the history. A move
+        that is not one of the legal moves (the wrong player's disc, or a full column) throws an
+        `IllegalArgumentException` and changes nothing.
+      - `undoMove()` takes back the most recent move, restoring the board and the turn, and returns
+        the move. With no moves to take back it returns `null`.
+      - `playAll()` is a convenience for tests: `playAll("dde")` plays `d`, then `d`, then `e`, the
+        players taking turns. A letter that cannot be played throws an `IllegalArgumentException`.
+
+      Leave `isOver()` and `isDraw()` for the next part. The tests for this part are the next six.
+      After each one passes, ask what you would test next: what does `undoMove()` do after two moves?
+      Does `moves` change if the caller keeps a copy and the game goes on?
+    solution: |
+      The history is the single source of truth. The turn is computed from it: Red has the even
+      positions.
+
+      ```kotlin
+      val moves: List<Move>
+          get() = history.toList()
+
+      val turn: Disc
+          get() = if (history.size % 2 == 0) Disc.RED else Disc.YELLOW
+      ```
+
+      `toList()` hands out a copy, so a caller holding on to `moves` does not see it change later and
+      cannot cast it back to a mutable list.
+
+      Legal moves are a small pipeline: the column indices, keep those with room, turn each into a move.
+
+      ```kotlin
+      fun legalMoves(): List<Move> =
+          (0 until COLUMNS).filter { board.canDrop(it) }.map { Move(turn, it) }
+      ```
+
+      `parseMove` leans on Part 1 for the text and on `legalMoves` for the rules. `takeIf` gives the
+      move back if the condition holds and `null` otherwise.
+
+      ```kotlin
+      fun parseMove(text: String): Move? {
+          val column = parseColumn(text.trim()) ?: return null
+          return Move(turn, column).takeIf { it in legalMoves() }
+      }
+      ```
+
+      Making a move checks first and then changes two things; taking one back changes the same two
+      things in the opposite order.
+
+      ```kotlin
+      fun applyMove(move: Move) {
+          require(move in legalMoves()) { "${move.notation()} is not a legal move" }
+          board.drop(move.disc, move.column)
+          history.add(move)
+      }
+
+      fun undoMove(): Move? {
+          val move = history.removeLastOrNull() ?: return null
+          board.lift(move.column)
+          return move
+      }
+      ```
+
+      `move in legalMoves()` works because `Move` is a data class: the move the caller built is equal
+      to the one in the list. Because `turn` is computed from the history, removing the last move also
+      hands the turn back without any extra code.
+
+      ```kotlin
+      fun playAll(columns: String) {
+          for (letter in columns) {
+              applyMove(requireNotNull(parseMove(letter.toString())) { "Cannot play in column '$letter'" })
+          }
+      }
+      ```
+
+  - id: p4-over
+    title: "Part 2: The end of the game"
+    kind: core
+    spec: |
+      A game of Four in a Row ends when one player has a line of four, or when the board is full.
+
+      - In `Board`, complete `winner()`. It returns the disc that has `CONNECT` discs in an unbroken
+        line, or `null` if neither has. A line can run along a row, up a column, or along a diagonal
+        in either direction. Three in a line is not enough, and neither is four with a gap or with the
+        other player's disc in the middle.
+      - In `Game`, `isOver()` says whether the game has ended, for either reason.
+      - `isDraw()` says whether the game has ended with the board full and no winner.
+      - Once the game is over there are no legal moves: change `legalMoves()` to return an empty list.
+        Check that `parseMove()` and `applyMove()` then refuse to continue the game without further
+        changes. If they do not, they are not built on `legalMoves()`.
+
+      Avoid writing four near-identical loops. A direction is a pair of steps, one for the row and one
+      for the column: `(0, 1)` moves along a row and `(1, 1)` up a diagonal. One loop over a list of
+      four directions can do the work of all four.
+
+      The tests for this part are the next six. They build boards from pictures with `boardOf`.
+    solution: |
+      From any disc, look three further steps in each of four directions. If all three are the same
+      disc, that is a line of four. Only four directions are needed, not eight: a line found by walking
+      left from its right-hand end is also found by walking right from its left-hand end.
+
+      A helper that returns `null` for a position off the board keeps the bounds checks out of the loop:
+
+      ```kotlin
+      private fun at(row: Int, column: Int): Disc? = grid.getOrNull(row)?.getOrNull(column)
+
+      fun winner(): Disc? {
+          val directions = listOf(0 to 1, 1 to 0, 1 to 1, 1 to -1)
+          for (row in 0 until ROWS) {
+              for (column in 0 until COLUMNS) {
+                  val disc = grid[row][column] ?: continue
+                  for ((dRow, dColumn) in directions) {
+                      if ((1 until CONNECT).all { k -> at(row + k * dRow, column + k * dColumn) == disc }) return disc
+                  }
+              }
+          }
+          return null
+      }
+      ```
+
+      `?: continue` skips empty slots, and `disc` is then a plain `Disc`, so an off-board `null` can
+      never equal it. Using `CONNECT` instead of 4 means the same code would play five in a row.
+
+      The game-level questions are one line each:
+
+      ```kotlin
+      fun isOver(): Boolean = board.winner() != null || board.isFull()
+
+      fun isDraw(): Boolean = board.isFull() && board.winner() == null
+      ```
+
+      A board can fill up on the very move that completes a line, which is a win and not a draw. That
+      is why `isDraw` checks for a winner as well.
+
+      `legalMoves` gains one condition:
+
+      ```kotlin
+      fun legalMoves(): List<Move> =
+          if (isOver()) emptyList()
+          else (0 until COLUMNS).filter { board.canDrop(it) }.map { Move(turn, it) }
+      ```
+
+      `parseMove` and `applyMove` both ask `legalMoves()`, so they now refuse moves in a finished game
+      without being touched. `undoMove` does not ask, and should not: taking back the winning move is
+      how a player that looks ahead will explore.
+
+  - id: p5-players
+    title: "Extension: players"
+    kind: extension
+    spec: |
+      So far the moves have come from the tests. A **player** is anything that can look at a game and
+      choose a move. Different players choose differently, but the code that runs a game should not
+      care which kind it has. That is what an interface is for.
+
+      Nothing is provided in the starter for the extensions. Add the following to `FourInARow.kt`.
+
+      ```kotlin
+      interface Player {
+          fun chooseMove(game: Game): Move
+      }
+      ```
+
+      `chooseMove` is only called while the game is not over, and must return one of
+      `game.legalMoves()`. It must leave the game exactly as it found it.
+
+      **A random player.** `RandomPlayer` picks one of the legal moves at random. Its constructor
+      takes the source of randomness:
+
+      ```kotlin
+      class RandomPlayer(private val random: Random) : Player
+      ```
+
+      Add `import kotlin.random.Random` as the first line of the file. Passing the `Random` in, instead
+      of using the global one, is what makes the player testable: `RandomPlayer(Random(42))` makes the
+      same choices every time the tests run.
+
+      **A greedy player.** `GreedyPlayer` looks one move ahead:
+
+      ```kotlin
+      class GreedyPlayer(private val fallback: Player) : Player
+      ```
+
+      1. If one of its legal moves wins the game at once, it plays it.
+      2. Otherwise, if the opponent could win at once by playing in some column, it plays in that
+         column to block.
+      3. Otherwise it plays whatever its `fallback` player chooses.
+
+      To find out whether a disc in a column would complete a line, try it: drop the disc, ask for the
+      winner, and lift the disc again. `Board` already has everything this needs.
+
+      The tests for this part are the next five. If you want to go further, give a player a deeper
+      look ahead using `applyMove()` and `undoMove()`, and say in a comment what you tried.
+    solution: |
+      The interface has one function, and the random player is one line. `random(random)` is the
+      standard library's "pick an element using this source".
+
+      ```kotlin
+      interface Player {
+          fun chooseMove(game: Game): Move
+      }
+
+      class RandomPlayer(private val random: Random) : Player {
+          override fun chooseMove(game: Game): Move = game.legalMoves().random(random)
+      }
+      ```
+
+      The greedy player asks the same question twice, once about its own disc and once about the
+      opponent's, so the question gets a function of its own. It makes a change, looks, and puts the
+      board back.
+
+      ```kotlin
+      fun completesLine(board: Board, disc: Disc, column: Int): Boolean {
+          board.drop(disc, column)
+          val won = board.winner() == disc
+          board.lift(column)
+          return won
+      }
+      ```
+
+      It works on the board and not through `applyMove`, because the second question is about a move
+      by the player whose turn it is *not*, which the game would rightly refuse.
+
+      The three rules then read in order. `firstOrNull` gives the first move that satisfies the test,
+      and `?:` falls through to the next rule.
+
+      ```kotlin
+      class GreedyPlayer(private val fallback: Player) : Player {
+          override fun chooseMove(game: Game): Move {
+              val moves = game.legalMoves()
+              val me = game.turn
+              return moves.firstOrNull { completesLine(game.board, me, it.column) }
+                  ?: moves.firstOrNull { completesLine(game.board, me.opposite, it.column) }
+                  ?: fallback.chooseMove(game)
+          }
+      }
+      ```
+
+      Winning is checked before blocking. A player that blocks when it could have won has merely
+      delayed losing.
+
+      The fallback is a `Player`, not specifically a `RandomPlayer`. In the tests it is a small
+      `object` that always answers the same way, which makes the third rule checkable without any
+      randomness at all.
+
+  - id: p6-loop
+    title: "Extension: the game loop"
+    kind: extension
+    spec: |
+      The last piece joins everything up into a program that plays a whole game: a person plays Red by
+      typing moves, and a `Player` plays Yellow.
+
+      A real program would read each line with `readln()`. Code that reads the keyboard is awkward to
+      test, so the loop takes the lines that *would* be typed as a list, and returns what it would
+      print as a list:
+
+      ```kotlin
+      fun playGame(input: List<String>, yellow: Player): List<String>
+      ```
+
+      The function starts a new game and repeats until the game is over.
+
+      - On Red's turn it takes the next line of input and parses it as a move. A line that is not a
+        legal move adds `"? "` followed by the line to the transcript, and it is still Red's turn.
+      - On Yellow's turn it asks `yellow` for a move.
+      - Each move made is added to the transcript in notation, such as `"Rd"`.
+      - When the game is over, the last line of the transcript is `"RED wins"`, `"YELLOW wins"` or
+        `"Draw"`.
+      - If the input runs out on Red's turn, the last line is `"Unfinished"`.
+
+      For example, with a Yellow that always plays in column `g`:
+
+      ```kotlin
+      playGame(listOf("d", "x", "e"), alwaysG)   // ["Rd", "Yg", "? x", "Re", "Yg", "Unfinished"]
+      ```
+
+      The tests for this part are the last two. Once they pass, a `main` that plays at the keyboard
+      is short: collect the lines with `generateSequence(::readlnOrNull).toList()`, call `playGame`,
+      and print each line of the result. Try it in IntelliJ, where there is a keyboard to read from.
+    solution: |
+      The loop has the shape of every turn-based game: while not over, get a move, make it, record it.
+      The only complication is that Red's move can fail to parse, in which case the loop goes round
+      again without changing the game.
+
+      ```kotlin
+      fun playGame(input: List<String>, yellow: Player): List<String> {
+          val game = Game()
+          val transcript = mutableListOf<String>()
+          val lines = input.iterator()
+          while (!game.isOver()) {
+              val move = if (game.turn == Disc.RED) {
+                  if (!lines.hasNext()) return transcript + "Unfinished"
+                  val line = lines.next()
+                  val typed = game.parseMove(line)
+                  if (typed == null) {
+                      transcript.add("? $line")
+                      continue
+                  }
+                  typed
+              } else {
+                  yellow.chooseMove(game)
+              }
+              game.applyMove(move)
+              transcript.add(move.notation())
+          }
+          val winner = game.board.winner()
+          transcript.add(if (winner == null) "Draw" else "${winner.name} wins")
+          return transcript
+      }
+      ```
+
+      An iterator remembers how far through the input it is, so there is no index to keep in step.
+      `continue` jumps back to the `while`, where it is still Red's turn because nothing was applied.
+
+      Everything the loop needs to know about the rules it asks the game: `isOver`, `turn`,
+      `parseMove`, `applyMove`. It never looks at the grid. That separation is what lets the same loop
+      run any pair of players, and it is what makes a function like this short enough to get right.
+
+      At the keyboard:
+
+      ```kotlin
+      fun main() {
+          val lines = generateSequence(::readlnOrNull).toList()
+          playGame(lines, GreedyPlayer(RandomPlayer(Random(2026)))).forEach(::println)
+      }
+      ```
+
+      This version reads all the input before it plays, which is fine for a script. To print the board
+      between turns, pass `playGame` a function that supplies the next line instead of a list.
+
+closing:
+  - title: Assessing yourself
+    md: |
+      This exercise is not marked by anyone. To judge your own attempt in the terms the lab uses:
+
+      - Does the file **compile**? This matters more than anything else. In the lab, a submission that fails
+        to compile cannot score above an E, however much of it is right.
+      - How many of the Part 1 and Part 2 tests pass?
+      - Is the code tidy: short functions, helpers reused instead of repeated, constants instead of
+        bare numbers, state kept private and in one place?
+      - Did you think of cases the tests do not cover? The upper bands in the lab ask for evidence of
+        testing of your own, and the top band for commented work beyond the basic exercise.
+
+      See the [technique page](#/week/week2/technique) for the grading bands as the lab states them.
+
+given: { path: src/main/kotlin/Rules.kt, source: Rules.kt }
+starter: { path: src/main/kotlin/FourInARow.kt, source: FourInARow.starter.kt }
+solution: FourInARow.solution.kt
+extraFiles:
+  - { path: build.sh, source: build.sh }
+  - { path: build.gradle.kts, source: build.gradle.kts }
+  - { path: settings.gradle.kts, source: settings.gradle.kts }
+  - { path: README.md, source: README.md }
+
+testFile:
+  path: src/test/kotlin/FourInARowTest.kt
+  className: FourInARowTest
+  header: |
+    import kotlin.random.Random
+    import kotlin.test.Test
+    import kotlin.test.assertEquals
+    import kotlin.test.assertFailsWith
+
+    /**
+     * Builds a board from a picture, top row first: "." is an empty slot, "R" and "Y" are discs.
+     * The picture is read from the bottom row up and each disc is dropped into its column.
+     */
+    fun boardOf(vararg rows: String): Board {
+        val board = Board()
+        for (row in rows.reversed()) {
+            row.split(" ").forEachIndexed { column, cell ->
+                when (cell) {
+                    "R" -> board.drop(Disc.RED, column)
+                    "Y" -> board.drop(Disc.YELLOW, column)
+                }
+            }
+        }
+        return board
+    }
+
+tests:
+  # ---- Part 1: Discs, columns and moves -----------------------------------
+  - id: t2-opposite
+    part: p1-model
+    name: each disc is the opposite of the other
+    body: |
+      assertEquals(Disc.YELLOW, Disc.RED.opposite)
+      assertEquals(Disc.RED, Disc.YELLOW.opposite)
+      for (disc in Disc.entries) {
+          assertEquals(disc, disc.opposite.opposite)
+      }
+  - id: t2-column
+    part: p1-model
+    name: can convert between column letters and indices
+    body: |
+      assertEquals(0, parseColumn("a"))
+      assertEquals(3, parseColumn("d"))
+      assertEquals(6, parseColumn("g"))
+      assertEquals('a', columnName(0))
+      assertEquals('g', columnName(6))
+      for (column in 0 until COLUMNS) {
+          assertEquals(column, parseColumn(columnName(column).toString()))
+      }
+  - id: t2-column-bad
+    part: p1-model
+    name: text that is not a column letter gives null
+    body: |
+      assertEquals(null, parseColumn("h"))
+      assertEquals(null, parseColumn("D"))
+      assertEquals(null, parseColumn("4"))
+      assertEquals(null, parseColumn(""))
+      assertEquals(null, parseColumn("dd"))
+      assertEquals(null, parseColumn("d3"))
+  - id: t2-slot
+    part: p1-model
+    name: can parse a slot with rows counted from the bottom
+    body: |
+      assertEquals(Slot(0, 0), parseSlot("a1"))
+      assertEquals(Slot(2, 3), parseSlot("d3"))
+      assertEquals(Slot(5, 6), parseSlot("g6"))
+      assertEquals(Slot(row = 5, column = 0), parseSlot("a6"))
+  - id: t2-slot-bad
+    part: p1-model
+    name: text that is not a slot on the board gives null
+    body: |
+      assertEquals(null, parseSlot("a0"))
+      assertEquals(null, parseSlot("a7"))
+      assertEquals(null, parseSlot("h1"))
+      assertEquals(null, parseSlot("3d"))
+      assertEquals(null, parseSlot("d"))
+      assertEquals(null, parseSlot("d33"))
+      assertEquals(null, parseSlot(""))
+  - id: t2-move
+    part: p1-model
+    name: a move knows its notation and rejects columns off the board
+    body: |
+      assertEquals("Rd", Move(Disc.RED, 3).notation())
+      assertEquals("Ya", Move(Disc.YELLOW, 0).notation())
+      assertEquals(Move(Disc.RED, 6), Move(Disc.RED, 6))
+      assertFailsWith<IllegalArgumentException> { Move(Disc.RED, 7) }
+      assertFailsWith<IllegalArgumentException> { Move(Disc.YELLOW, -1) }
+
+  # ---- Part 1: The board --------------------------------------------------
+  - id: t2-board-empty
+    part: p2-board
+    name: a new board is empty
+    body: |
+      val board = Board()
+      for (column in 0 until COLUMNS) {
+          assertEquals(0, board.height(column))
+          assertEquals(true, board.canDrop(column))
+      }
+      assertEquals(null, board[Slot(0, 0)])
+      assertEquals(null, board[Slot(5, 6)])
+      assertEquals(false, board.isFull())
+  - id: t2-board-drop
+    part: p2-board
+    name: a dropped disc lands on the lowest empty slot
+    body: |
+      val board = Board()
+      assertEquals(Slot(0, 3), board.drop(Disc.RED, 3))
+      assertEquals(Slot(1, 3), board.drop(Disc.YELLOW, 3))
+      assertEquals(Slot(0, 2), board.drop(Disc.RED, 2))
+      assertEquals(Disc.RED, board[Slot(0, 3)])
+      assertEquals(Disc.YELLOW, board[Slot(1, 3)])
+      assertEquals(null, board[Slot(2, 3)])
+      assertEquals(2, board.height(3))
+      assertEquals(1, board.height(2))
+      assertEquals(0, board.height(4))
+  - id: t2-board-column-full
+    part: p2-board
+    name: full columns take no more discs and fill the board
+    body: |
+      val board = Board()
+      repeat(ROWS) { board.drop(Disc.RED, 0) }
+      assertEquals(ROWS, board.height(0))
+      assertEquals(false, board.canDrop(0))
+      assertEquals(true, board.canDrop(1))
+      assertFailsWith<IllegalArgumentException> { board.drop(Disc.YELLOW, 0) }
+      assertEquals(ROWS, board.height(0))
+      val whole = Board()
+      for (column in 0 until COLUMNS) {
+          assertEquals(false, whole.isFull())
+          repeat(ROWS) { whole.drop(if (column % 2 == 0) Disc.RED else Disc.YELLOW, column) }
+      }
+      assertEquals(true, whole.isFull())
+      whole.lift(6)
+      assertEquals(false, whole.isFull())
+  - id: t2-board-lift
+    part: p2-board
+    name: lift removes the top disc of a column
+    body: |
+      val board = boardOf(
+          ". Y",
+          ". R",
+      )
+      assertEquals(Disc.YELLOW, board.lift(1))
+      assertEquals(1, board.height(1))
+      assertEquals(null, board[Slot(1, 1)])
+      assertEquals(Disc.RED, board.lift(1))
+      assertEquals(0, board.height(1))
+      assertFailsWith<IllegalArgumentException> { board.lift(1) }
+      assertFailsWith<IllegalArgumentException> { board.lift(0) }
+  - id: t2-board-render
+    part: p2-board
+    name: the board draws itself with labels
+    body: |
+      val board = Board()
+      board.drop(Disc.RED, 3)
+      board.drop(Disc.YELLOW, 3)
+      board.drop(Disc.RED, 2)
+      assertEquals(
+          """
+          6 . . . . . . .
+          5 . . . . . . .
+          4 . . . . . . .
+          3 . . . . . . .
+          2 . . . Y . . .
+          1 . . R R . . .
+            a b c d e f g
+          """.trimIndent(),
+          board.toString(),
+      )
+      assertEquals(ROWS + 1, Board().toString().lines().size)
+      assertEquals("6 . . . . . . .", Board().toString().lines().first())
+
+  # ---- Part 2: The game ---------------------------------------------------
+  - id: t2-game-apply
+    part: p3-game
+    name: red moves first and each move goes on the board and the history
+    body: |
+      val game = Game()
+      assertEquals(emptyList(), game.moves)
+      assertEquals(Disc.RED, game.turn)
+      game.applyMove(Move(Disc.RED, 3))
+      assertEquals(Disc.YELLOW, game.turn)
+      game.applyMove(Move(Disc.YELLOW, 4))
+      assertEquals(Disc.RED, game.turn)
+      assertEquals(Disc.RED, game.board[Slot(0, 3)])
+      assertEquals(Disc.YELLOW, game.board[Slot(0, 4)])
+      assertEquals(listOf(Move(Disc.RED, 3), Move(Disc.YELLOW, 4)), game.moves)
+  - id: t2-game-legal
+    part: p3-game
+    name: legal moves are the columns with room, for the player to move
+    body: |
+      val game = Game()
+      assertEquals((0 until COLUMNS).map { Move(Disc.RED, it) }, game.legalMoves())
+      game.playAll("aaaaaa")
+      assertEquals(listOf(1, 2, 3, 4, 5, 6), game.legalMoves().map { it.column })
+      game.playAll("c")
+      assertEquals(listOf(Move(Disc.YELLOW, 1), Move(Disc.YELLOW, 2)), game.legalMoves().take(2))
+  - id: t2-game-illegal
+    part: p3-game
+    name: an illegal move is refused and changes nothing
+    body: |
+      val game = Game()
+      assertFailsWith<IllegalArgumentException> { game.applyMove(Move(Disc.YELLOW, 3)) }
+      game.playAll("aaaaaa")
+      val before = game.board.toString()
+      assertFailsWith<IllegalArgumentException> { game.applyMove(Move(Disc.RED, 0)) }
+      assertEquals(before, game.board.toString())
+      assertEquals(6, game.moves.size)
+      assertEquals(Disc.RED, game.turn)
+  - id: t2-game-parse
+    part: p3-game
+    name: can parse a move for the player whose turn it is
+    body: |
+      val game = Game()
+      assertEquals(Move(Disc.RED, 3), game.parseMove("d"))
+      assertEquals(Move(Disc.RED, 0), game.parseMove(" a "))
+      game.playAll("d")
+      assertEquals(Move(Disc.YELLOW, 3), game.parseMove("d"))
+      assertEquals(1, game.moves.size)
+  - id: t2-game-parse-bad
+    part: p3-game
+    name: text that is not a legal move parses to null
+    body: |
+      val game = Game()
+      assertEquals(null, game.parseMove("h"))
+      assertEquals(null, game.parseMove(""))
+      assertEquals(null, game.parseMove("d3"))
+      assertEquals(null, game.parseMove("Rd"))
+      game.playAll("aaaaaa")
+      assertEquals(null, game.parseMove("a"))
+      assertEquals(Move(Disc.RED, 2), game.parseMove("c"))
+      assertFailsWith<IllegalArgumentException> { game.playAll("cx") }
+  - id: t2-game-undo
+    part: p3-game
+    name: undo takes back the last move and restores the position
+    body: |
+      val game = Game()
+      assertEquals(null, game.undoMove())
+      game.playAll("dd")
+      val before = game.board.toString()
+      game.playAll("e")
+      assertEquals(Move(Disc.RED, 4), game.undoMove())
+      assertEquals(before, game.board.toString())
+      assertEquals(Disc.RED, game.turn)
+      assertEquals(listOf(Move(Disc.RED, 3), Move(Disc.YELLOW, 3)), game.moves)
+      assertEquals(Move(Disc.YELLOW, 3), game.undoMove())
+      assertEquals(Move(Disc.RED, 3), game.undoMove())
+      assertEquals(null, game.undoMove())
+      assertEquals(Board().toString(), game.board.toString())
+
+  # ---- Part 2: The end of the game ----------------------------------------
+  - id: t2-over-none
+    part: p4-over
+    name: three in a line or a broken line is not a win
+    body: |
+      assertEquals(null, Board().winner())
+      assertEquals(
+          null,
+          boardOf(
+              "R . . . . . .",
+              "R Y . . . . .",
+              "R Y Y . R R R",
+          ).winner(),
+      )
+      assertEquals(null, boardOf("R R Y R R . Y").winner())
+      assertEquals(null, boardOf("R R . R R Y Y").winner())
+  - id: t2-over-row
+    part: p4-over
+    name: four along a row or up a column wins
+    body: |
+      assertEquals(Disc.RED, boardOf("R R R R Y Y Y").winner())
+      assertEquals(
+          Disc.YELLOW,
+          boardOf(
+              ". . . Y Y Y Y",
+              "R R . R Y R R",
+          ).winner(),
+      )
+      assertEquals(
+          Disc.YELLOW,
+          boardOf(
+              ". . . . . . Y",
+              ". . . . . . Y",
+              ". . . . . . Y",
+              ". . . . . . Y",
+              "R . . . . . R",
+              "R . . . . R R",
+          ).winner(),
+      )
+      assertEquals(Disc.RED, boardOf("R", "R", "R", "R").winner())
+  - id: t2-over-diagonals
+    part: p4-over
+    name: four along either diagonal wins
+    body: |
+      assertEquals(
+          Disc.RED,
+          boardOf(
+              ". . . R",
+              ". . R Y",
+              ". R Y Y",
+              "R Y Y R",
+          ).winner(),
+      )
+      assertEquals(
+          Disc.YELLOW,
+          boardOf(
+              ". . . Y . . .",
+              ". . . R Y . .",
+              ". . . R R Y .",
+              ". . . Y R R Y",
+          ).winner(),
+      )
+  - id: t2-over-game
+    part: p4-over
+    name: the game is over as soon as a player wins
+    body: |
+      val game = Game()
+      game.playAll("aabbcc")
+      assertEquals(false, game.isOver())
+      assertEquals(null, game.board.winner())
+      game.playAll("d")
+      assertEquals(Disc.RED, game.board.winner())
+      assertEquals(true, game.isOver())
+      assertEquals(false, game.isDraw())
+  - id: t2-over-no-moves
+    part: p4-over
+    name: a finished game has no legal moves but can be undone
+    body: |
+      val game = Game()
+      game.playAll("abababa")
+      assertEquals(true, game.isOver())
+      assertEquals(emptyList(), game.legalMoves())
+      assertEquals(null, game.parseMove("c"))
+      assertFailsWith<IllegalArgumentException> { game.applyMove(Move(Disc.YELLOW, 2)) }
+      assertEquals(Move(Disc.RED, 0), game.undoMove())
+      assertEquals(false, game.isOver())
+      assertEquals(COLUMNS, game.legalMoves().size)
+  - id: t2-over-draw
+    part: p4-over
+    name: a full board with no line is a draw
+    body: |
+      val game = Game()
+      game.playAll("fefagceffaebbaefgfdbbccgcggdgcadaddedbecb")
+      assertEquals(false, game.isOver())
+      assertEquals(false, game.isDraw())
+      assertEquals(listOf(Move(Disc.YELLOW, 0)), game.legalMoves())
+      game.playAll("a")
+      assertEquals(true, game.board.isFull())
+      assertEquals(null, game.board.winner())
+      assertEquals(true, game.isOver())
+      assertEquals(true, game.isDraw())
+      assertEquals(42, game.moves.size)
+
+  # ---- Extension: players -------------------------------------------------
+  - id: t2-player-random-legal
+    part: p5-players
+    name: a random player only ever chooses legal moves
+    body: |
+      val game = Game()
+      val players: List<Player> = listOf(RandomPlayer(Random(1)), RandomPlayer(Random(2)))
+      var turns = 0
+      while (!game.isOver()) {
+          val move = players[turns % 2].chooseMove(game)
+          assertEquals(true, move in game.legalMoves())
+          game.applyMove(move)
+          turns++
+      }
+      assertEquals(turns, game.moves.size)
+  - id: t2-player-random-seed
+    part: p5-players
+    name: the same seed gives the same game
+    body: |
+      fun play(seed: Int): List<Move> {
+          val game = Game()
+          val player = RandomPlayer(Random(seed))
+          repeat(7) { game.applyMove(player.chooseMove(game)) }
+          return game.moves
+      }
+      assertEquals(play(42), play(42))
+      assertEquals(play(7), play(7))
+      assertEquals(7, play(42).size)
+  - id: t2-player-greedy-wins
+    part: p5-players
+    name: a greedy player takes a winning move
+    body: |
+      val leftmost = object : Player {
+          override fun chooseMove(game: Game): Move = game.legalMoves().first()
+      }
+      val greedy: Player = GreedyPlayer(leftmost)
+      val game = Game()
+      game.playAll("agbgcg")
+      // Red can win at d; Yellow threatens to win at g. Winning comes first.
+      assertEquals(Move(Disc.RED, 3), greedy.chooseMove(game))
+      game.playAll("e")
+      assertEquals(Move(Disc.YELLOW, 6), greedy.chooseMove(game))
+  - id: t2-player-greedy-blocks
+    part: p5-players
+    name: a greedy player blocks when it cannot win
+    body: |
+      val leftmost = object : Player {
+          override fun chooseMove(game: Game): Move = game.legalMoves().first()
+      }
+      val greedy: Player = GreedyPlayer(leftmost)
+      val game = Game()
+      game.playAll("aabbc")
+      assertEquals(Move(Disc.YELLOW, 3), greedy.chooseMove(game))
+      val upright = Game()
+      upright.playAll("eaebe")
+      assertEquals(Move(Disc.YELLOW, 4), greedy.chooseMove(upright))
+  - id: t2-player-greedy-fallback
+    part: p5-players
+    name: a greedy player falls back and leaves the game untouched
+    body: |
+      val rightmost = object : Player {
+          override fun chooseMove(game: Game): Move = game.legalMoves().last()
+      }
+      val greedy: Player = GreedyPlayer(rightmost)
+      val game = Game()
+      assertEquals(Move(Disc.RED, 6), greedy.chooseMove(game))
+      game.playAll("aabbc")
+      val before = game.board.toString()
+      greedy.chooseMove(game)
+      assertEquals(before, game.board.toString())
+      assertEquals(5, game.moves.size)
+      assertEquals(Disc.YELLOW, game.turn)
+
+  # ---- Extension: the game loop -------------------------------------------
+  - id: t2-loop-transcript
+    part: p6-loop
+    name: the loop records moves, reports bad lines and stops when the input runs out
+    body: |
+      val alwaysG = object : Player {
+          override fun chooseMove(game: Game): Move = Move(game.turn, 6)
+      }
+      assertEquals(listOf("Rd", "Yg", "Re", "Yg", "Unfinished"), playGame(listOf("d", "e"), alwaysG))
+      assertEquals(listOf("Unfinished"), playGame(emptyList(), alwaysG))
+      assertEquals(
+          listOf("Rd", "Yg", "? x", "? ", "? d3", "Re", "Yg", "Unfinished"),
+          playGame(listOf("d", "x", "", "d3", " e "), alwaysG),
+      )
+  - id: t2-loop-red-wins
+    part: p6-loop
+    name: the loop stops when either player wins and ignores the rest of the input
+    body: |
+      val alwaysG = object : Player {
+          override fun chooseMove(game: Game): Move = Move(game.turn, 6)
+      }
+      assertEquals(
+          listOf("Ra", "Yg", "Rb", "Yg", "Rc", "Yg", "Rd", "RED wins"),
+          playGame(listOf("a", "b", "c", "d", "e", "f"), alwaysG),
+      )
+      assertEquals(
+          listOf("Ra", "Yg", "Rb", "Yg", "Ra", "Yg", "Rb", "Yg", "YELLOW wins"),
+          playGame(listOf("a", "b", "a", "b", "c"), alwaysG),
+      )
+      val leftmost = object : Player {
+          override fun chooseMove(game: Game): Move = game.legalMoves().first()
+      }
+      val transcript = playGame(listOf("a", "b", "c"), GreedyPlayer(leftmost))
+      assertEquals(listOf("Ra", "Ya", "Rb", "Ya", "Rc", "Yd", "Unfinished"), transcript)

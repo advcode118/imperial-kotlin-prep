@@ -1,0 +1,162 @@
+title: Enums with behaviour
+summary: "Enum constants that carry data and functions, exhaustive `when` without `else`, and `entries`, `name` and `ordinal`."
+blocks:
+  - prose: |
+      In Week 1 you read an enum whose constants carried a number. This week you write enums yourself, and
+      they do more: a two-player game has exactly two sides, and the most useful thing a side can tell you
+      is who its opponent is.
+
+      An enum can declare properties in its constructor and functions in its body. When the body has
+      members, the list of constants must end with a **semicolon**, which is the one place Kotlin insists
+      on one. Inside the enum, `this` is the constant the function was called on, so a `when (this)`
+      can give a different answer for each constant.
+  - example:
+      title: Two sides, each with a symbol and an opponent
+      code: |
+        enum class Side(val symbol: Char) {
+            NOUGHTS('O'),
+            CROSSES('X');
+
+            fun opposite(): Side = when (this) {
+                NOUGHTS -> CROSSES
+                CROSSES -> NOUGHTS
+            }
+        }
+
+        fun main() {
+            val first = Side.CROSSES
+            println(first.symbol)
+            println(first.opposite())
+            println(first.opposite().opposite() == first)
+        }
+  - prose: |
+      ## Exhaustive `when`, without `else`
+
+      The `when` in `opposite()` has no `else` branch, and does not need one: the compiler knows the enum
+      has exactly two constants and that both are covered. That is worth keeping. If someone later adds a
+      third constant, every `when` over the enum that has no `else` stops compiling and points at itself,
+      so nothing is forgotten. An `else` would silently swallow the new case.
+
+      A `when` over a `Char` or a `String` is different: there are far too many possible values to list,
+      so it needs an `else`. That is the natural place to return `null` for input you do not recognise.
+  - example:
+      title: From an enum, and back from a character
+      code: |
+        enum class Tile { FLOOR, WALL, EXIT }
+
+        fun describe(t: Tile): String = when (t) {
+            Tile.FLOOR -> "you can walk here"
+            Tile.WALL -> "blocked"
+            Tile.EXIT -> "the way out"
+        }
+
+        fun tileFor(ch: Char): Tile? = when (ch) {
+            '.' -> Tile.FLOOR
+            '#' -> Tile.WALL
+            'E' -> Tile.EXIT
+            else -> null
+        }
+
+        fun main() {
+            println(describe(Tile.WALL))
+            println(tileFor('E'))
+            println(tileFor('?'))
+            println("#..E".map { tileFor(it) })
+        }
+  - prose: |
+      ## `entries`, `name` and `ordinal`
+
+      Every enum comes with some members you did not write:
+
+      - `Tile.entries` is a list of all the constants, in the order they were declared. Use it to loop
+        over them or to search them. (Older code uses `values()`, which returns an array; `entries` is
+        the current form.)
+      - `name` is the constant's name as a `String`, exactly as written: `"WALL"`. `toString()` returns
+        the same unless you override it.
+      - `ordinal` is its position in the declaration, from 0.
+      - `Tile.valueOf("WALL")` goes the other way, and throws if there is no such constant.
+
+      Relying on `ordinal` couples your logic to the order of declaration, so use it sparingly; a
+      property you declare yourself says what you mean.
+  - example:
+      title: Compass directions that know how to turn
+      code: |
+        enum class Direction(val dRow: Int, val dCol: Int) {
+            NORTH(-1, 0),
+            EAST(0, 1),
+            SOUTH(1, 0),
+            WEST(0, -1);
+
+            fun turnRight(): Direction = Direction.entries[(ordinal + 1) % Direction.entries.size]
+        }
+
+        fun main() {
+            for (d in Direction.entries) println("${d.ordinal} ${d.name} (${d.dRow}, ${d.dCol})")
+            println(Direction.WEST.turnRight())
+            println(Direction.valueOf("SOUTH").turnRight())
+            println(Direction.entries.firstOrNull { it.name == "UP" })
+        }
+  - haskell: |
+      An enum is a data type whose constructors take no arguments, and its functions are what you would
+      write by pattern matching:
+
+      ```haskell
+      data Side = Noughts | Crosses
+        deriving (Eq, Show, Enum, Bounded)
+
+      opposite :: Side -> Side
+      opposite Noughts = Crosses
+      opposite Crosses = Noughts
+      ```
+
+      `Side.entries` plays the part of `[minBound .. maxBound]`, `ordinal` of `fromEnum`, and `name` of
+      `show`. GHC warns about a non-exhaustive pattern match only if you ask it to; Kotlin refuses to
+      compile a `when` *expression* over an enum that misses a constant.
+  - prose: |
+      In a board game, an enum like `Side` is usually the first thing you write: each square holds a
+      piece of one side or nothing, and "whose turn is it next" is `current.opposite()`. An enum is also
+      the natural type for the *kinds* of move a game has, so that code handling a move can `when` over
+      them and be sure it has covered every kind.
+  - check:
+      id: enums-deeper-c1
+      type: predict
+      title: Traffic lights
+      prompt: "An enum with a property and a function."
+      code: |
+        enum class Light(val seconds: Int) {
+            RED(30),
+            AMBER(3),
+            GREEN(25);
+
+            fun next(): Light = when (this) {
+                RED -> GREEN
+                GREEN -> AMBER
+                AMBER -> RED
+            }
+        }
+
+        fun main() {
+            val l = Light.GREEN
+            println(l.next())
+            println(l.next().next().seconds)
+            println(Light.entries.map { it.ordinal }.sum())
+            println(Light.AMBER.name.length)
+        }
+      expected: |
+        AMBER
+        30
+        3
+        5
+      explanation: "`GREEN.next()` is `AMBER`, whose `next()` is `RED`, with 30 seconds. The ordinals are 0, 1 and 2, which sum to 3. `name` is the string `\"AMBER\"`, of length 5."
+  - check:
+      id: enums-deeper-c2
+      type: mc
+      title: Adding a constant
+      prompt: "`enum class Side { NOUGHTS, CROSSES }` gains a third constant, `NOBODY`. Which function **stops compiling**?"
+      options:
+        - "`fun score(s: Side): Int = if (s == Side.NOUGHTS) 1 else 0`"
+        - "`fun score(s: Side): Int = when (s) { Side.NOUGHTS -> 1; Side.CROSSES -> -1 }`"
+        - "`fun score(s: Side): Int = when (s) { Side.NOUGHTS -> 1; else -> 0 }`"
+        - "`fun sides(): Int = Side.entries.size`"
+      answer: 1
+      explanation: "A `when` over an enum with no `else` must cover every constant, so it no longer compiles until you decide what `NOBODY` scores. That is the reason to leave `else` out: the compiler finds every place that needs updating. The others compile unchanged (and `sides()` now returns 3)."

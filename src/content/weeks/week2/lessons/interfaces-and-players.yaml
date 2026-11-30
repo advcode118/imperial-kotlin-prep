@@ -1,0 +1,185 @@
+title: Interfaces and players
+summary: "An `interface` with several implementations, passing a strategy around, `Random(seed)` for repeatable randomness, and `object` and `companion object` briefly."
+blocks:
+  - prose: |
+      A game needs players, and you will want more than one kind: one that moves at random, one with a
+      strategy, perhaps one that asks a person. The game itself should not care which it has. An
+      **interface** says what every player can do, without saying how:
+
+      ```kotlin
+      interface Player {
+          val name: String
+          fun choose(options: List<Int>): Int
+      }
+      ```
+
+      A class *implements* the interface with `: Player` after its header and must then provide every
+      member, each marked `override`. Any code that takes a `Player` works with all of them.
+
+      The examples on this page use **Nim**: a pile of sticks, each player takes 1, 2 or 3 in turn, and
+      whoever takes the last stick wins.
+  - example:
+      title: Two kinds of player
+      code: |
+        import kotlin.random.Random
+
+        interface Player {
+            val name: String
+            fun take(sticks: Int): Int
+        }
+
+        class RandomPlayer(override val name: String, private val random: Random) : Player {
+            override fun take(sticks: Int): Int = random.nextInt(1, minOf(3, sticks) + 1)
+        }
+
+        class CleverPlayer(override val name: String) : Player {
+            // Leave a multiple of 4 if possible; otherwise take one and hope.
+            override fun take(sticks: Int): Int = if (sticks % 4 == 0) 1 else sticks % 4
+        }
+
+        fun play(sticks: Int, first: Player, second: Player): String {
+            var left = sticks
+            var current = first
+            while (true) {
+                val n = current.take(left)
+                left -= n
+                println("${current.name} takes $n, $left left")
+                if (left == 0) return current.name
+                current = if (current === first) second else first
+            }
+        }
+
+        fun main() {
+            val winner = play(10, RandomPlayer("Rae", Random(42)), CleverPlayer("Cleo"))
+            println("$winner wins")
+        }
+  - prose: |
+      `play` only ever calls `take` and reads `name`: it does not know, or need to know, which kind of
+      player it has. Adding a third strategy means writing one new class; `play` does not change. This is
+      the same idea as passing a function in Week 1 (a strategy *is* roughly a function from game state to
+      move), but an interface can bundle several members and keep private state, such as the random
+      number generator here.
+
+      `===` compares identity (is this the very same object?), which is what "whose turn is it" means;
+      `==` would call `equals`.
+
+      ## Randomness you can repeat
+
+      `kotlin.random.Random(seed)` makes a generator whose sequence of numbers is fixed by the seed: two
+      generators with the same seed produce exactly the same numbers, every run. That is what makes a
+      random player *testable*: a test can build `RandomPlayer(Random(1))` and know what it will do.
+      The default generator, `Random` on its own (as in `Random.nextInt(6)`), is different every run.
+
+      `nextInt(until)` gives `0` up to but not including `until`; `nextInt(from, until)` gives `from` up
+      to but not including `until`; `list.random(random)` picks an element using your generator.
+  - example:
+      title: Same seed, same choices
+      code: |
+        import kotlin.random.Random
+
+        fun main() {
+            val a = Random(7)
+            val b = Random(7)
+            val rollsA = List(5) { a.nextInt(1, 7) }
+            val rollsB = List(5) { b.nextInt(1, 7) }
+            println(rollsA == rollsB)
+
+            val moves = listOf("rock", "paper", "scissors")
+            val r1 = Random(2026)
+            val r2 = Random(2026)
+            println(moves.random(r1) == moves.random(r2))
+            println(List(3) { moves.random(r1) } == List(3) { moves.random(r2) })
+
+            println(List(20) { a.nextInt(3) }.all { it in 0..2 })
+        }
+  - prose: |
+      If a player class creates its own `Random()` inside, tests cannot control it. Taking the generator
+      as a constructor parameter (perhaps with a default, `random: Random = Random.Default`) lets the real
+      game use true randomness and the tests use a seed.
+
+      ## `object` and `companion object`, briefly
+
+      `object Name { ... }` declares a class with exactly one instance, created when first used. It suits
+      a player with no state at all, or a holder for constants. A `companion object` inside a class holds
+      members that belong to the class rather than to any one instance, called as `ClassName.member`:
+      the usual home for factory functions and constants.
+  - example:
+      title: A stateless player and a factory
+      code: |
+        interface Player {
+            val name: String
+            fun take(sticks: Int): Int
+        }
+
+        object Cautious : Player {
+            override val name = "Cautious"
+            override fun take(sticks: Int) = 1
+        }
+
+        class Fixed private constructor(override val name: String, private val n: Int) : Player {
+            override fun take(sticks: Int) = minOf(n, sticks)
+
+            companion object {
+                const val MAX = 3
+                fun of(n: Int): Fixed? = if (n in 1..MAX) Fixed("Always $n", n) else null
+            }
+        }
+
+        fun main() {
+            val players: List<Player> = listOfNotNull(Cautious, Fixed.of(2), Fixed.of(5), Fixed.of(3))
+            for (p in players) println("${p.name} takes ${p.take(2)} of 2")
+            println(Fixed.MAX)
+        }
+  - haskell: |
+      An interface is close to a record of functions, or a typeclass with one instance per strategy.
+
+      | Haskell | Kotlin |
+      | --- | --- |
+      | `data Player = Player { name :: String, take :: Int -> Int }` | `interface Player { val name: String; fun take(sticks: Int): Int }` |
+      | building different `Player` records | different classes that implement `Player` |
+      | `mkStdGen 42` | `Random(42)` |
+      | threading the generator through by hand | the generator is changed in place by each call |
+      | a top-level value | `object` |
+  - check:
+      id: interfaces-and-players-c1
+      type: predict
+      title: Which implementation runs?
+      prompt: "Two players behind one interface."
+      code: |
+        interface Greeter {
+            fun greet(name: String): String
+        }
+
+        class Polite : Greeter {
+            override fun greet(name: String) = "Good morning, $name"
+        }
+
+        object Brief : Greeter {
+            override fun greet(name: String) = "Hi $name"
+        }
+
+        fun greetAll(g: Greeter, names: List<String>) = names.map { g.greet(it) }
+
+        fun main() {
+            println(greetAll(Polite(), listOf("Ada")))
+            println(greetAll(Brief, listOf("Alan", "Grace")))
+            val gs: List<Greeter> = listOf(Brief, Polite(), Brief)
+            println(gs.count { it === Brief })
+        }
+      expected: |
+        [Good morning, Ada]
+        [Hi Alan, Hi Grace]
+        2
+      explanation: "`greetAll` calls whichever `greet` belongs to the object it is given. `Brief` is a single object, so both occurrences in the list are the same instance and `===` finds two."
+  - check:
+      id: interfaces-and-players-c2
+      type: mc
+      title: Making a random player testable
+      prompt: "You want a test that checks the exact moves a random player makes. Which design allows it?"
+      options:
+        - "`class RandomPlayer(private val random: Random) : Player`, and the test passes `Random(1)`"
+        - "`class RandomPlayer : Player` that calls `Random.nextInt(...)` inside `choose`"
+        - "`class RandomPlayer : Player` that creates `Random(System.nanoTime())` in its constructor"
+        - "None: random behaviour can never be tested exactly"
+      answer: 0
+      explanation: "With the generator passed in, the test controls the seed, and a seeded `Random` produces the same sequence every run. The other two use a generator that differs between runs, so the test cannot know what to expect."

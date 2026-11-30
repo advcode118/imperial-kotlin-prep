@@ -1,0 +1,389 @@
+- id: p2-parse-coordinate
+  type: write
+  title: Parsing a grid reference
+  lesson: chars-and-coordinates
+  prompt: |
+    A 10×10 battleships grid has columns `a`–`j` (0–9) and rows `1`–`10` (0–9), so references look like `b3` or `j10`.
+    Write `parseCoord(text)`: ignore spaces around the text and accept capital letters (`" B3 "` is fine), and return `null`
+    for anything that is not a reference on the grid. Only digits may follow the letter.
+  starter: |
+    data class Coord(val col: Int, val row: Int)
+
+    fun parseCoord(text: String): Coord? = TODO()
+  solution: |
+    data class Coord(val col: Int, val row: Int)
+
+    fun parseCoord(text: String): Coord? {
+        val t = text.trim().lowercase()
+        if (t.length !in 2..3) return null
+        val col = t[0] - 'a'
+        val digits = t.substring(1)
+        if (!digits.all { it in '0'..'9' }) return null
+        val number = digits.toInt()
+        if (col !in 0..9 || number !in 1..10) return null
+        return Coord(col, number - 1)
+    }
+  tests:
+    - { name: "b3", actual: 'parseCoord("b3")', expected: "Coord(1, 2)" }
+    - { name: "a1 is the origin", actual: 'parseCoord("a1")', expected: "Coord(0, 0)" }
+    - { name: "two-digit row", actual: 'parseCoord("j10")', expected: "Coord(9, 9)" }
+    - { name: "capital and spaces", actual: 'parseCoord(" B3 ")', expected: "Coord(1, 2)" }
+    - { name: "column k is off the grid", actual: 'parseCoord("k1")', expected: "null" }
+    - { name: "row 11 is off the grid", actual: 'parseCoord("a11")', expected: "null" }
+    - { name: "row 0 is off the grid", actual: 'parseCoord("a0")', expected: "null" }
+    - { name: "plus sign is not a digit", actual: 'parseCoord("a+1")', expected: "null" }
+    - { name: "letter only", actual: 'parseCoord("c")', expected: "null" }
+    - { name: "number first", actual: 'parseCoord("3b")', expected: "null" }
+    - { name: "empty", actual: 'parseCoord("")', expected: "null" }
+  explanation: "Normalise first (trim, lower case), then check the shape, then the ranges. `toIntOrNull` alone would accept `+1`, which is why the digits are checked explicitly. Everything else in the program can then work with a valid `Coord`."
+
+- id: p2-rook-moves
+  type: write
+  title: Sliding moves with blockers
+  lesson: skill-legal-moves
+  prompt: |
+    A rook on a `size`×`size` board slides any number of squares up, down, left or right. It stops before the edge of the board and
+    before any square in `blockers` (it cannot jump or capture). Write `rookMoves(from, blockers, size)`: every square it can reach, in any order.
+  starter: |
+    data class Sq(val col: Int, val row: Int)
+
+    fun rookMoves(from: Sq, blockers: Set<Sq>, size: Int = 8): List<Sq> = TODO()
+  solution: |
+    data class Sq(val col: Int, val row: Int)
+
+    private val directions = listOf(0 to 1, 0 to -1, 1 to 0, -1 to 0)
+
+    fun rookMoves(from: Sq, blockers: Set<Sq>, size: Int = 8): List<Sq> =
+        directions.flatMap { (dc, dr) ->
+            generateSequence(Sq(from.col + dc, from.row + dr)) { Sq(it.col + dc, it.row + dr) }
+                .takeWhile { it.col in 0 until size && it.row in 0 until size && it !in blockers }
+                .toList()
+        }
+  tests:
+    - { name: "open board from a corner", actual: "rookMoves(Sq(0, 0), emptySet()).size", expected: "14" }
+    - { name: "small board", actual: "rookMoves(Sq(1, 1), emptySet(), 3).toSet()", expected: "setOf(Sq(1, 2), Sq(1, 0), Sq(2, 1), Sq(0, 1))" }
+    - { name: "stops before blockers", actual: "rookMoves(Sq(0, 0), setOf(Sq(0, 2), Sq(3, 0))).toSet()", expected: "setOf(Sq(0, 1), Sq(1, 0), Sq(2, 0))" }
+    - { name: "boxed in", actual: "rookMoves(Sq(2, 2), setOf(Sq(2, 1), Sq(2, 3), Sq(1, 2), Sq(3, 2)), 5)", expected: "emptyList<Sq>()" }
+    - { name: "no duplicates", actual: "rookMoves(Sq(3, 4), emptySet()).let { it.size == 14 && it.toSet().size == 14 }", expected: "true" }
+  explanation: "For each direction, walk outwards until the walk leaves the board or hits a blocker; `generateSequence` with `takeWhile` says exactly that. A `while` loop per direction is just as good. `flatMap` joins the four walks into one list."
+
+- id: p2-render-labelled
+  type: write
+  title: Drawing a board with labels
+  lesson: strings-building-parsing
+  prompt: |
+    `grid[row][col]`, with row 0 at the **bottom** of the picture. Write `render(grid)` to draw it like this (3×3 example):
+
+    ```
+     3 X . O
+     2 . X .
+     1 . . .
+       a b c
+    ```
+
+    Each row line is the row number right-aligned in 2 characters, a space, then the cells separated by spaces (`.` for empty).
+    The last line is three spaces then the column letters separated by spaces. Lines are separated by `\n`, with no newline at the end.
+    The grid has at least one row and at most 26 columns. (The tests build grids from pictures, top row first.)
+  support: |
+    fun picture(vararg topDown: String): Array<Array<Char?>> {
+        val rows = topDown.reversed()
+        return Array(rows.size) { r -> Array<Char?>(rows[r].length) { c -> rows[r][c].takeIf { it != '.' } } }
+    }
+  starter: |
+    fun render(grid: Array<Array<Char?>>): String = TODO()
+  solution: |
+    fun render(grid: Array<Array<Char?>>): String = buildString {
+        for (row in grid.size - 1 downTo 0) {
+            append((row + 1).toString().padStart(2))
+            append(' ')
+            appendLine(grid[row].joinToString(" ") { (it ?: '.').toString() })
+        }
+        append("   ")
+        append(grid[0].indices.joinToString(" ") { ('a' + it).toString() })
+    }
+  tests:
+    - { name: "three by three", actual: 'render(picture("X.O", ".X.", "..."))', expected: '" 3 X . O\n 2 . X .\n 1 . . .\n   a b c"' }
+    - { name: "one row", actual: 'render(picture("XO"))', expected: '" 1 X O\n   a b"' }
+    - { name: "row 0 is drawn at the bottom", actual: 'render(picture("O", "X")).lines()[1]', expected: '" 1 X"' }
+    - { name: "ten rows need two digits", actual: "render(Array(10) { arrayOfNulls<Char>(1) }).lines().first()", expected: '"10 ."' }
+  explanation: "Walk the rows from the top (`downTo`), so the picture comes out the right way up. `padStart(2)` keeps the columns aligned once there are ten rows. Ending with `append` rather than `appendLine` avoids a trailing newline, which an exact-match test would notice."
+
+- id: p2-parse-move
+  type: write
+  title: Text to a legal move, or null
+  lesson: strings-building-parsing
+  prompt: |
+    In a one-knight puzzle on an 8×8 board, the player types only the destination square, like `c3` (letters `a`–`h`, digits `1`–`8`).
+    Complete `parseMove(text)`: return the `Move` from the knight's square if the text is a square on the board, it is a knight's jump
+    away, and it is not a wall. Otherwise return `null`.
+  support: |
+    val board = KnightBoard(Coord(1, 0), setOf(Coord(3, 1)))
+  starter: |
+    data class Coord(val col: Int, val row: Int)
+
+    data class Move(val from: Coord, val to: Coord)
+
+    class KnightBoard(val knight: Coord, val walls: Set<Coord>) {
+        fun parseMove(text: String): Move? = TODO()
+    }
+  solution: |
+    import kotlin.math.abs
+
+    data class Coord(val col: Int, val row: Int)
+
+    data class Move(val from: Coord, val to: Coord)
+
+    class KnightBoard(val knight: Coord, val walls: Set<Coord>) {
+        fun parseMove(text: String): Move? {
+            if (text.length != 2) return null
+            val to = Coord(text[0] - 'a', text[1] - '1')
+            if (to.col !in 0..7 || to.row !in 0..7) return null
+            val jump = setOf(abs(to.col - knight.col), abs(to.row - knight.row))
+            if (jump != setOf(1, 2)) return null
+            if (to in walls) return null
+            return Move(knight, to)
+        }
+    }
+  tests:
+    - { name: "legal jump to c3", actual: 'board.parseMove("c3")', expected: "Move(Coord(1, 0), Coord(2, 2))" }
+    - { name: "legal jump to a3", actual: 'board.parseMove("a3")', expected: "Move(Coord(1, 0), Coord(0, 2))" }
+    - { name: "not a knight move", actual: 'board.parseMove("b3")', expected: "null" }
+    - { name: "onto a wall", actual: 'board.parseMove("d2")', expected: "null" }
+    - { name: "off the board", actual: 'board.parseMove("z9")', expected: "null" }
+    - { name: "too short", actual: 'board.parseMove("c")', expected: "null" }
+    - { name: "too long", actual: 'board.parseMove("c33")', expected: "null" }
+  explanation: "Parse, then check legality, returning `null` at the first failure. In the tests the knight is on b1 and there is a wall on d2. An alternative that scales to many pieces: generate the legal moves and return `legalMoves().firstOrNull { it.to == target }`, so parsing and move generation can never disagree."
+
+- id: p2-winner-four
+  type: write
+  title: Four in a row
+  lesson: skill-game-over
+  prompt: |
+    A board is a list of equal-length strings, top row first, with `.` for empty and any other character for a disc.
+    Write `winner(rows)`: the disc that has four in a line horizontally, vertically or diagonally (either way), or `null`.
+    The board can be any size, and at most one player has a line.
+  starter: |
+    fun winner(rows: List<String>): Char? = TODO()
+  solution: |
+    private val directions = listOf(0 to 1, 1 to 0, 1 to 1, 1 to -1)
+
+    fun winner(rows: List<String>): Char? {
+        fun at(r: Int, c: Int): Char? = rows.getOrNull(r)?.getOrNull(c)
+        for (r in rows.indices) for (c in rows[r].indices) {
+            val disc = rows[r][c]
+            if (disc == '.') continue
+            for ((dr, dc) in directions) {
+                if ((1..3).all { k -> at(r + dr * k, c + dc * k) == disc }) return disc
+            }
+        }
+        return null
+    }
+  tests:
+    - { name: "horizontal", actual: 'winner(listOf(".......", ".......", "..RRRR."))', expected: "'R'" }
+    - { name: "vertical", actual: 'winner(listOf("....", "Y...", "Y...", "Y...", "Y..."))', expected: "'Y'" }
+    - { name: "rising diagonal", actual: 'winner(listOf("...R", "..RY", ".RYY", "RYYR"))', expected: "'R'" }
+    - { name: "falling diagonal", actual: 'winner(listOf("Y...", ".Y..", "..Y.", "...Y"))', expected: "'Y'" }
+    - { name: "three is not enough", actual: 'winner(listOf("RRR.", "YYY.", "...."))', expected: "null" }
+    - { name: "gap breaks the line", actual: 'winner(listOf("RR.RR"))', expected: "null" }
+    - { name: "empty board", actual: 'winner(List(6) { "......." })', expected: "null" }
+  explanation: "From every disc, look three further steps in four directions (the other four are the same lines seen from the other end). `getOrNull` returns `null` off the board, so no separate bounds check is needed."
+
+- id: p2-undo-restores
+  type: write
+  title: Undo that restores exactly
+  lesson: skill-apply-undo
+  prompt: |
+    Complete `Canvas`. `paint(x, y, colour)` sets one pixel; `undo()` reverses the most recent paint and returns `true`, or returns
+    `false` if there is nothing to undo. Painting the same pixel twice and undoing once must give back the **first** colour, so the
+    history has to record what each paint overwrote.
+  starter: |
+    class Canvas(val width: Int, val height: Int) {
+        private val pixels = Array(height) { CharArray(width) { '.' } }
+
+        fun colourAt(x: Int, y: Int): Char = pixels[y][x]
+
+        fun paint(x: Int, y: Int, colour: Char) {
+            TODO()
+        }
+
+        fun undo(): Boolean = TODO()
+
+        override fun toString(): String = pixels.joinToString("\n") { it.concatToString() }
+    }
+  solution: |
+    class Canvas(val width: Int, val height: Int) {
+        private val pixels = Array(height) { CharArray(width) { '.' } }
+
+        private data class Change(val x: Int, val y: Int, val old: Char)
+
+        private val history = mutableListOf<Change>()
+
+        fun colourAt(x: Int, y: Int): Char = pixels[y][x]
+
+        fun paint(x: Int, y: Int, colour: Char) {
+            history.add(Change(x, y, pixels[y][x]))
+            pixels[y][x] = colour
+        }
+
+        fun undo(): Boolean {
+            val last = history.removeLastOrNull() ?: return false
+            pixels[last.y][last.x] = last.old
+            return true
+        }
+
+        override fun toString(): String = pixels.joinToString("\n") { it.concatToString() }
+    }
+  tests:
+    - { name: "paint shows up", actual: "val c = Canvas(3, 2); c.paint(1, 0, 'R'); c.toString()", expected: '".R.\n..."' }
+    - { name: "undo restores a blank pixel", actual: "val c = Canvas(3, 2); c.paint(1, 0, 'R'); c.undo(); c.toString()", expected: '"...\n..."' }
+    - { name: "undo restores the previous colour", actual: "val c = Canvas(2, 1); c.paint(0, 0, 'R'); c.paint(0, 0, 'G'); c.undo(); c.colourAt(0, 0)", expected: "'R'" }
+    - { name: "undoing everything gives the start", actual: "val c = Canvas(2, 2); val before = c.toString(); c.paint(0, 0, 'R'); c.paint(1, 1, 'G'); c.paint(0, 0, 'B'); repeat(3) { c.undo() }; c.toString() == before", expected: "true" }
+    - { name: "nothing to undo", actual: "Canvas(1, 1).undo()", expected: "false" }
+    - { name: "undo reports success", actual: "val c = Canvas(1, 1); c.paint(0, 0, 'R'); c.undo()", expected: "true" }
+  explanation: "Undo needs whatever the move destroyed, and here that is the old colour. In a board game it is the same story: a capture must remember what was captured, or undo cannot put it back."
+
+- id: p2-lookahead-win
+  type: write
+  title: Look ahead for a win
+  lesson: skill-simple-ai
+  prompt: |
+    A tic-tac-toe board is an `Array<Char?>` of 9 cells (index = row × 3 + column, `null` = empty); `hasLine` is given.
+    Write `winningMove(cells, mark)`: the lowest-numbered empty cell where `mark` would win at once, or `null`.
+    Try each move on the array itself and undo it, so that `cells` is unchanged when you return.
+  support: |
+    fun board(s: String): Array<Char?> = Array(9) { i -> s[i].takeIf { it != '.' } }
+  starter: |
+    val lines = listOf(
+        listOf(0, 1, 2), listOf(3, 4, 5), listOf(6, 7, 8),
+        listOf(0, 3, 6), listOf(1, 4, 7), listOf(2, 5, 8),
+        listOf(0, 4, 8), listOf(2, 4, 6),
+    )
+
+    fun hasLine(cells: Array<Char?>, mark: Char): Boolean =
+        lines.any { line -> line.all { cells[it] == mark } }
+
+    fun winningMove(cells: Array<Char?>, mark: Char): Int? = TODO()
+  solution: |
+    val lines = listOf(
+        listOf(0, 1, 2), listOf(3, 4, 5), listOf(6, 7, 8),
+        listOf(0, 3, 6), listOf(1, 4, 7), listOf(2, 5, 8),
+        listOf(0, 4, 8), listOf(2, 4, 6),
+    )
+
+    fun hasLine(cells: Array<Char?>, mark: Char): Boolean =
+        lines.any { line -> line.all { cells[it] == mark } }
+
+    fun winningMove(cells: Array<Char?>, mark: Char): Int? {
+        for (i in cells.indices) {
+            if (cells[i] != null) continue
+            cells[i] = mark            // apply
+            val wins = hasLine(cells, mark)
+            cells[i] = null            // undo
+            if (wins) return i
+        }
+        return null
+    }
+  tests:
+    - { name: "completes the top row", actual: "winningMove(board(\"XX.OO....\"), 'X')", expected: "2" }
+    - { name: "the other side's win", actual: "winningMove(board(\"XX.OO....\"), 'O')", expected: "5" }
+    - { name: "completes a diagonal", actual: "winningMove(board(\"X..OX.O..\"), 'X')", expected: "8" }
+    - { name: "lowest of two wins", actual: "winningMove(board(\"X.X.O.X..\"), 'X')", expected: "1" }
+    - { name: "no win available", actual: "winningMove(board(\"X...O....\"), 'X')", expected: "null" }
+    - { name: "board left unchanged", actual: "val b = board(\"XX.OO....\"); winningMove(b, 'O'); b.toList()", expected: "board(\"XX.OO....\").toList()" }
+  explanation: "Apply, look, undo: the pattern behind every search. Undoing *before* returning matters: returning straight after `hasLine` succeeds would leave the trial mark on the board, and the last test would catch it."
+
+- id: p2-column-drop
+  type: write
+  title: Dropping a disc
+  lesson: arrays-and-grids
+  prompt: |
+    A column-drop board is an `Array<Array<Char?>>` with row 0 at the **top**. Write `drop(grid, col, disc)`: put the disc in the
+    lowest empty cell of column `col` and return the row it landed in. If the column is full or `col` is not a column of the grid,
+    change nothing and return `null`.
+  support: |
+    fun emptyGrid(rows: Int, cols: Int): Array<Array<Char?>> = Array(rows) { arrayOfNulls<Char>(cols) }
+
+    fun show(g: Array<Array<Char?>>): String = g.joinToString("/") { r -> r.joinToString("") { (it ?: '.').toString() } }
+  starter: |
+    fun drop(grid: Array<Array<Char?>>, col: Int, disc: Char): Int? = TODO()
+  solution: |
+    fun drop(grid: Array<Array<Char?>>, col: Int, disc: Char): Int? {
+        if (grid.isEmpty() || col !in grid[0].indices) return null
+        val row = grid.indices.lastOrNull { grid[it][col] == null } ?: return null
+        grid[row][col] = disc
+        return row
+    }
+  tests:
+    - { name: "lands at the bottom", actual: "drop(emptyGrid(6, 7), 3, 'R')", expected: "5" }
+    - { name: "stacks on top", actual: "val g = emptyGrid(6, 7); drop(g, 3, 'R'); drop(g, 3, 'Y')", expected: "4" }
+    - { name: "grid after three drops", actual: "val g = emptyGrid(3, 2); drop(g, 1, 'R'); drop(g, 1, 'Y'); drop(g, 0, 'R'); show(g)", expected: '"../.Y/RR"' }
+    - { name: "full column", actual: "val g = emptyGrid(2, 2); drop(g, 0, 'R'); drop(g, 0, 'Y'); drop(g, 0, 'R')", expected: "null" }
+    - { name: "full column is unchanged", actual: "val g = emptyGrid(2, 2); drop(g, 0, 'R'); drop(g, 0, 'Y'); drop(g, 0, 'R'); show(g)", expected: '"Y./R."' }
+    - { name: "column past the edge", actual: "drop(emptyGrid(2, 2), 2, 'R')", expected: "null" }
+    - { name: "negative column", actual: "drop(emptyGrid(2, 2), -1, 'R')", expected: "null" }
+  explanation: "The lowest empty cell is the *last* empty row index when row 0 is the top, hence `lastOrNull`. Checking the column first means an out-of-range `col` never reaches `grid[it][col]`, which would throw."
+
+- id: p2-move-to-string
+  type: write
+  title: How a move prints
+  lesson: classes-deeper
+  prompt: |
+    In a draughts-like game, a `Square` prints as its name (`Square(1, 2)` is `b3`: column letter from `a`, row number from 1), and a
+    `Hop` prints as `b3-c4` for a plain move or `b3xd5` for a capture. Override both `toString`s.
+  starter: |
+    data class Square(val col: Int, val row: Int) {
+        override fun toString(): String = TODO()
+    }
+
+    data class Hop(val from: Square, val to: Square, val captures: Boolean) {
+        override fun toString(): String = TODO()
+    }
+  solution: |
+    data class Square(val col: Int, val row: Int) {
+        override fun toString(): String = "${'a' + col}${row + 1}"
+    }
+
+    data class Hop(val from: Square, val to: Square, val captures: Boolean) {
+        override fun toString(): String = "$from${if (captures) 'x' else '-'}$to"
+    }
+  tests:
+    - { name: "square b3", actual: "Square(1, 2).toString()", expected: '"b3"' }
+    - { name: "square a1", actual: "Square(0, 0).toString()", expected: '"a1"' }
+    - { name: "plain move", actual: "Hop(Square(1, 2), Square(2, 3), false).toString()", expected: '"b3-c4"' }
+    - { name: "capture", actual: "Hop(Square(1, 2), Square(3, 4), true).toString()", expected: '"b3xd5"' }
+    - { name: "inside a list", actual: "listOf(Hop(Square(0, 0), Square(1, 1), false)).toString()", expected: '"[a1-b2]"' }
+  explanation: "Overriding `toString` in a data class replaces the generated `Square(col=1, row=2)` but keeps `equals`, `hashCode` and `copy`. `Hop` can use `$from` because a template calls the square's own `toString`, and so does printing a list."
+
+- id: p2-all-moves
+  type: write
+  title: Every move for one side
+  lesson: collection-pipelines
+  prompt: |
+    One side has several kings on a `size`×`size` board. A king steps one square in any of the 8 directions. It may not leave the board
+    or land on a square holding one of its own kings. Write `allMoves(mine, size)`: every move for every king, as `Step`s, in any order.
+  starter: |
+    data class Sq(val col: Int, val row: Int)
+
+    data class Step(val from: Sq, val to: Sq)
+
+    fun allMoves(mine: Set<Sq>, size: Int): List<Step> = TODO()
+  solution: |
+    data class Sq(val col: Int, val row: Int)
+
+    data class Step(val from: Sq, val to: Sq)
+
+    private val around = (-1..1).flatMap { dc -> (-1..1).map { dr -> dc to dr } }.filter { it != (0 to 0) }
+
+    fun allMoves(mine: Set<Sq>, size: Int): List<Step> =
+        mine.flatMap { from ->
+            around.map { (dc, dr) -> Sq(from.col + dc, from.row + dr) }
+                .filter { it.col in 0 until size && it.row in 0 until size && it !in mine }
+                .map { Step(from, it) }
+        }
+  tests:
+    - { name: "lone king in a corner", actual: "allMoves(setOf(Sq(0, 0)), 3).size", expected: "3" }
+    - { name: "lone king in the middle", actual: "allMoves(setOf(Sq(1, 1)), 3).size", expected: "8" }
+    - { name: "own king blocks", actual: "allMoves(setOf(Sq(0, 0), Sq(1, 0)), 2).toSet()", expected: "setOf(Step(Sq(0, 0), Sq(0, 1)), Step(Sq(0, 0), Sq(1, 1)), Step(Sq(1, 0), Sq(0, 1)), Step(Sq(1, 0), Sq(1, 1)))" }
+    - { name: "no kings", actual: "allMoves(emptySet(), 8)", expected: "emptyList<Step>()" }
+    - { name: "nowhere to go", actual: "allMoves(setOf(Sq(0, 0), Sq(0, 1), Sq(1, 0), Sq(1, 1)), 2)", expected: "emptyList<Step>()" }
+  explanation: "Moves for one piece are a map and a filter; moves for a whole side are a `flatMap` of that over the pieces. An empty result means the side has no legal move, which is often how a game decides it is over."

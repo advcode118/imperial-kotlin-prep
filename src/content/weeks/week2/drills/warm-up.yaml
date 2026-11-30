@@ -1,0 +1,258 @@
+- id: w2-enum-opposite
+  type: fill
+  title: The other side
+  lesson: enums-deeper
+  prompt: "Fill the blank so `opposite()` is complete and the program prints `NOUGHT` twice."
+  code: |
+    enum class Side {
+        NOUGHT, CROSS;
+
+        fun opposite(): Side = when (this) {
+            NOUGHT -> CROSS
+            CROSS -> ____
+        }
+    }
+
+    fun main() {
+        println(Side.CROSS.opposite())
+        println(Side.NOUGHT.opposite().opposite())
+    }
+  accepted: ["NOUGHT", "Side.NOUGHT"]
+  expectedOutput: "NOUGHT\nNOUGHT"
+  explanation: "Inside the enum the constants can be named without the `Side.` prefix. Because the `when` covers every constant, it needs no `else`, and adding a third side later would make the compiler point at this function."
+
+- id: w2-enum-entries
+  type: predict
+  title: entries, ordinal and name
+  lesson: enums-deeper
+  prompt: "An enum whose constants carry a property."
+  code: |
+    enum class Suit(val symbol: Char) {
+        CLUBS('C'), DIAMONDS('D'), HEARTS('H'), SPADES('S')
+    }
+
+    fun main() {
+        println(Suit.entries.size)
+        println(Suit.HEARTS.ordinal)
+        println(Suit.valueOf("SPADES").symbol)
+        println(Suit.entries.joinToString("") { it.name.first().lowercase() })
+        println(Suit.DIAMONDS)
+    }
+  expected: |
+    4
+    2
+    S
+    cdhs
+    DIAMONDS
+  explanation: "`entries` lists the constants in declaration order and `ordinal` counts from 0. `valueOf` looks a constant up by its exact name. Printing a constant prints its `name`, unless you override `toString`."
+
+- id: w2-data-copy
+  type: predict
+  title: copy, equality and destructuring
+  lesson: classes-deeper
+  prompt: "A data class for a token on a board."
+  code: |
+    data class Token(val colour: String, val row: Int, val col: Int)
+
+    fun main() {
+        val a = Token("red", 2, 3)
+        val b = a.copy(row = 4)
+        val c = b.copy(row = 2)
+        println(b)
+        println(a == c)
+        println(a === c)
+        val (colour, row, _) = b
+        println("$colour $row")
+    }
+  expected: |
+    Token(colour=red, row=4, col=3)
+    true
+    false
+    red 4
+  explanation: "`copy` builds a new object with the named fields changed. `==` on a data class compares the fields, so `a == c`; `===` asks whether they are the same object, and they are not. Destructuring follows the order of the constructor parameters."
+
+- id: w2-char-offset
+  type: predict
+  title: Arithmetic on characters
+  lesson: chars-and-coordinates
+  prompt: "Work out the type of each result as well as its value."
+  code: |
+    fun main() {
+        println('a' + 2)
+        println('e' - 'a')
+        println('7'.digitToInt() + 1)
+        println('A'.code)
+        println(Char('a'.code + 25))
+    }
+  expected: |
+    c
+    4
+    8
+    65
+    z
+  explanation: "`Char + Int` is a `Char`, but `Char - Char` is an `Int` (the distance between them). `digitToInt()` reads a digit character as its value; `code` is the character's number, and `Char(n)` goes back the other way."
+
+- id: w2-grid-index
+  type: fill
+  title: Writing into a grid
+  lesson: arrays-and-grids
+  prompt: "Fill the blank so the program puts an `X` in row 1, column 3 and prints `...X` then the size of the grid."
+  code: |
+    fun main() {
+        val grid: Array<Array<Char?>> = Array(3) { arrayOfNulls<Char>(4) }
+        val row = 1
+        val col = 3
+        grid____ = 'X'
+        println(grid[1].joinToString("") { (it ?: '.').toString() })
+        println("${grid.size} rows, ${grid[0].size} columns")
+    }
+  accepted: ["[row][col]", "[1][3]"]
+  expectedOutput: "...X\n3 rows, 4 columns"
+  explanation: "The outer array holds the rows, so the row index comes first: `grid[row][col]`. `Array(3) { arrayOfNulls<Char>(4) }` makes three separate rows of four `null`s."
+
+- id: w2-remove-last
+  type: predict
+  title: A list used as a stack
+  lesson: mutable-collections
+  prompt: "A move history that is added to and taken from at the end."
+  code: |
+    fun main() {
+        val history = mutableListOf("a1", "b2")
+        history.add("c3")
+        println(history.last())
+        val undone = history.removeLast()
+        println(undone)
+        println(history)
+        history.removeLast()
+        history.removeLast()
+        println(history.lastOrNull())
+        println(history.isEmpty())
+    }
+  expected: |
+    c3
+    c3
+    [a1, b2]
+    null
+    true
+  explanation: "`add` pushes on the end and `removeLast` pops from the end, returning what it removed. On an empty list `last()` would throw, so `lastOrNull()` is the safe way to peek."
+
+- id: w2-flatmap
+  type: mc
+  title: map or flatMap
+  lesson: collection-pipelines
+  prompt: "What are `a` and `b`?"
+  code: |
+    val rows = listOf(listOf(1, 2), listOf(3))
+    val a = rows.map { r -> r.map { it * 10 } }
+    val b = rows.flatMap { r -> r.map { it * 10 } }
+  options:
+    - "`a` is `[10, 20, 30]` and `b` is `[[10, 20], [30]]`"
+    - "`a` is `[[10, 20], [30]]` and `b` is `[10, 20, 30]`"
+    - "Both are `[10, 20, 30]`"
+    - "Both are `[[10, 20], [30]]`"
+  answer: 1
+  explanation: "`map` keeps one result per row, so the nesting stays. `flatMap` expects a list from each row and joins them into one list, which is exactly what you want when every piece produces a list of moves."
+
+- id: w2-seeded-random
+  type: mc
+  title: Same seed, same numbers
+  lesson: interfaces-and-players
+  prompt: "Which statement is true?"
+  code: |
+    import kotlin.random.Random
+
+    val r1 = Random(7)
+    val r2 = Random(7)
+    val xs = List(5) { r1.nextInt(100) }
+    val ys = List(5) { r2.nextInt(100) }
+  options:
+    - "`xs == ys` is always true: the same seed gives the same sequence"
+    - "`xs == ys` is true only by chance"
+    - "`xs` and `ys` are always different because each generator is a new object"
+    - "It does not compile: `Random` cannot be given a seed"
+  answer: 0
+  explanation: "A seeded generator is deterministic. That is what makes a random player testable: give it a fixed seed in the test and it makes the same choices every run."
+
+- id: w2-readln-null
+  type: mc
+  title: The end of the input
+  lesson: io-and-main
+  prompt: "A program that plays through standard input reads one line per turn. What happens when the other side closes the input?"
+  code: |
+    while (true) {
+        val line = readlnOrNull() ?: break
+        println("got $line")
+    }
+  options:
+    - "`readlnOrNull()` returns `null`, so the loop ends"
+    - "`readlnOrNull()` returns the empty string for ever"
+    - "`readlnOrNull()` throws, just like `readln()`"
+    - "The program waits for ever"
+  answer: 0
+  explanation: "At the end of input `readlnOrNull()` returns `null` and the elvis operator breaks out of the loop. `readln()` would throw an exception instead. An empty line is not the end of input: it comes back as `\"\"`."
+
+- id: w2-assert-null
+  type: fill
+  title: Asserting that a square is empty
+  lesson: testing-state
+  prompt: "Fill the blank with the `kotlin.test` assertion that passes exactly when its argument is `null`."
+  code: |
+    @Test
+    fun centreStartsEmpty() {
+        val board = Board()
+        ____(board.tokenAt(1, 1))
+    }
+  accepted: ["assertNull", "kotlin.test.assertNull"]
+  explanation: "`assertNull(x)` fails with a message showing `x` if it is not `null`. `assertEquals(null, x)` works too but reads less clearly; `assertNotNull` is the opposite check."
+
+- id: w2-join-row
+  type: write
+  title: One row as text
+  lesson: strings-building-parsing
+  prompt: "Each cell is `'X'`, `'O'` or `null` (empty). Write `rowText(cells)`, which returns the cells separated by single spaces, with `.` for an empty cell."
+  starter: |
+    fun rowText(cells: List<Char?>): String = TODO()
+  solution: |
+    fun rowText(cells: List<Char?>): String =
+        cells.joinToString(" ") { (it ?: '.').toString() }
+  tests:
+    - { name: "mixed row", actual: "rowText(listOf('X', null, 'O'))", expected: '"X . O"' }
+    - { name: "all empty", actual: "rowText(listOf(null, null))", expected: '". ."' }
+    - { name: "single cell", actual: "rowText(listOf('O'))", expected: '"O"' }
+    - { name: "no cells", actual: "rowText(emptyList())", expected: '""' }
+  explanation: "`joinToString` puts the separator only between cells, and its lambda turns each cell into text. `it ?: '.'` replaces an empty cell before converting."
+
+- id: w2-interface-impl
+  type: write
+  title: Two ways to choose
+  lesson: interfaces-and-players
+  prompt: "`Chooser` is given. Implement it twice: `Lowest` picks the smallest option and `Last` picks the final one. The list of options is never empty."
+  starter: |
+    interface Chooser {
+        fun choose(options: List<Int>): Int
+    }
+
+    class Lowest : Chooser {
+        override fun choose(options: List<Int>): Int = TODO()
+    }
+
+    class Last : Chooser {
+        override fun choose(options: List<Int>): Int = TODO()
+    }
+  solution: |
+    interface Chooser {
+        fun choose(options: List<Int>): Int
+    }
+
+    class Lowest : Chooser {
+        override fun choose(options: List<Int>): Int = options.min()
+    }
+
+    class Last : Chooser {
+        override fun choose(options: List<Int>): Int = options.last()
+    }
+  tests:
+    - { name: "lowest of three", actual: "Lowest().choose(listOf(5, 2, 9))", expected: "2" }
+    - { name: "last of three", actual: "Last().choose(listOf(5, 2, 9))", expected: "9" }
+    - { name: "used through the interface", actual: "listOf<Chooser>(Lowest(), Last()).map { it.choose(listOf(4, 1, 3)) }", expected: "listOf(1, 3)" }
+  explanation: "Each class promises the interface's function with `override`. Code that only knows about `Chooser` can then use either one, which is how a game can be played by any kind of player."

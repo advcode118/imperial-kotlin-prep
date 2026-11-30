@@ -1,0 +1,139 @@
+overview:
+  intro: |
+    This week's lab is a game. In previous years' version of the exercise, **Pawn Race** is chess with only
+    pawns on an 8×8 board. Each side starts with a row of pawns that has one gap in it, the gaps being
+    chosen at the start of the game. White moves first. Pawns move and capture as in chess, including the
+    double step from the starting rank and *en passant*. You win by getting a pawn to the far side of the
+    board or by capturing every pawn of your opponent's; if the player to move has no legal move, the game
+    ends without a winner.
+
+    You build the game in layers: small types for the pieces, squares and moves; a board that stores
+    where everything is and can draw itself as text; a game that knows whose turn it is, which moves are
+    legal, how to make and undo them, and when it is over; and a player that chooses moves, first at
+    random and then with some strategy. In previous years the players then met in a tournament: the
+    course's first lecture says there are no labs in week 3, "just the pawn race showdown".
+
+    The lecture theme is data structures, and that is what is new compared with Week 1: enums and classes
+    that carry behaviour, two-dimensional arrays, mutable lists used as a history, and collection pipelines
+    that generate the moves. The functional habits from Haskell still help, especially for move
+    generation; the new part is managing state that changes as the game is played.
+
+    This page is a paraphrase of previous years' public versions, written for revision. The 2026
+    specification was not available when it was written: the lab specification on Scientia and the
+    skeleton in your GitLab repository are the authority on names, files and what is required.
+  facts:
+    - { label: "Exercise", value: "Kotlin Pawn Race (COMP40009 Computing Practical 1)" }
+    - { label: "Lab week", value: "30 November – 4 December 2026" }
+    - { label: "Due", value: "Friday 4 December 2026, 19:00 (London)" }
+    - { label: "Lectures", value: "Data structures. Week 3 moves on to inheritance." }
+    - { label: "Afterwards", value: "In previous years, a tournament between students' players (\"the pawn race showdown\") in week 3, when there are no labs." }
+    - { label: "Skeleton", value: "Check Scientia and the spec for the exact skeleton, file names and signatures; those below are typical of previous years only." }
+    - { label: "Submission", value: "As for previous exercises: push to your GitLab repository, then test and submit through LabTS" }
+  files:
+    - { name: "Pieces, squares and moves", role: "Typically small types: an enum for the two colours with an `opposite()`, a position built from strings such as \"e4\", an enum of move kinds and a data class for a move. Names vary by year." }
+    - { name: "Board", role: "Typically a class holding an 8×8 grid of nullable pieces, with lookups, moving and unmoving a piece, and a `toString` that draws the board with labels." }
+    - { name: "Game", role: "Typically the current player, a history of moves, applying and undoing moves, generating legal moves, parsing a move typed as text, and detecting the end of the game." }
+    - { name: "Player", role: "Typically chooses a move for one side: at random at first, then by some strategy of your own. Previous years' A* work often went here." }
+    - { name: "main", role: "In previous years, a `main` that plays through standard input and output so that a tournament program can run your player. Check the spec for the exact protocol." }
+    - { name: "Tests", role: "Unit tests for the classes above. As in Week 1, adding productive tests of your own is part of reaching an A." }
+  checklist:
+    - concept: "Enums with behaviour"
+      detail: "An enum for the two sides with an `opposite()` function, an enum of move kinds, exhaustive `when` over an enum without `else`, and `entries`, `name`, `ordinal`."
+      lessons: [enums-deeper, skill-model-the-domain]
+      drills: [w2-enum-opposite, w2-enum-entries, s2-enum-when]
+      parts: [p1-model]
+    - concept: "Classes, data classes and invariants"
+      detail: "Choosing a data class for values (positions, moves) and a class for things with state (board, game); `init` with `require`, computed properties, `private` members and overriding `toString`."
+      lessons: [classes-deeper, skill-model-the-domain]
+      drills: [w2-data-copy, s2-require-range, x2-class-vs-data, p2-move-to-string]
+      parts: [p1-model, p2-board]
+    - concept: "Coordinates and Char arithmetic"
+      detail: "Turning a square name such as \"c5\" into 0-based column and row with `c - 'a'` and `digitToInt()`, back again with `'a' + col`, and rejecting anything off the board with ranges."
+      lessons: [chars-and-coordinates]
+      drills: [w2-char-offset, s2-parse-square, s2-square-name, p2-parse-coordinate]
+      parts: [p1-model]
+    - concept: "Two-dimensional grids"
+      detail: "An `Array<Array<T?>>` board: creating it with `Array(n) { arrayOfNulls(n) }`, indexing `[row][col]`, walking it with `indices` and `forEachIndexed`, and copying it without aliasing rows."
+      lessons: [arrays-and-grids]
+      drills: [w2-grid-index, s2-count-in-grid, x2-grid-copy, p2-column-drop]
+      parts: [p2-board]
+    - concept: "Mutable state and history"
+      detail: "A `MutableList` of moves used as a stack (`add`, `removeLast`, `lastOrNull`), read-only views, and the aliasing mistakes that mutable collections make possible."
+      lessons: [mutable-collections, skill-apply-undo]
+      drills: [w2-remove-last, s2-history-stack, x2-aliasing]
+      parts: [p3-game]
+    - concept: "Collection pipelines for move generation"
+      detail: "Building the list of legal moves with `flatMap`, `mapNotNull`, `filter` and `any`/`none`, including the edge of the board and squares that are blocked."
+      lessons: [collection-pipelines, skill-legal-moves]
+      drills: [w2-flatmap, s2-neighbours, x2-knight-moves, p2-rook-moves, p2-all-moves]
+      parts: [p3-game]
+    - concept: "Rendering a board as text"
+      detail: "`buildString`, `appendLine`, `joinToString` and `padStart` to draw a grid with row and column labels, exactly as a test expects."
+      lessons: [strings-building-parsing, arrays-and-grids]
+      drills: [w2-join-row, s2-render-grid, p2-render-labelled]
+      parts: [p2-board]
+    - concept: "Parsing move strings"
+      detail: "Turning text typed by a person or sent by a tournament program into a move, and returning `null` for anything malformed or illegal: `length`, `split`, `toIntOrNull`, simple `Regex`."
+      lessons: [strings-building-parsing, chars-and-coordinates]
+      drills: [s2-parse-command, x2-regex-move, p2-parse-move]
+      parts: [p3-game]
+    - concept: "Interfaces and interchangeable players"
+      detail: "A player interface with several implementations (random, greedy), so the game can be played by any of them."
+      lessons: [interfaces-and-players, skill-simple-ai]
+      drills: [w2-interface-impl, s2-strategy, x2-greedy-player]
+      parts: [p5-players]
+    - concept: "Deterministic randomness"
+      detail: "`Random(seed)` so that a random player makes the same choices every run, which is what makes it testable."
+      lessons: [interfaces-and-players]
+      drills: [w2-seeded-random, s2-seeded-pick]
+      parts: [p5-players]
+    - concept: "Game loop and input/output"
+      detail: "`main`, `readln()`/`readlnOrNull()` and `println`, with the loop written so that its logic can be tested without a keyboard."
+      lessons: [io-and-main]
+      drills: [w2-readln-null, x2-game-loop]
+      parts: [p6-loop]
+    - concept: "Detecting the end of the game"
+      detail: "A win, a draw, or no legal moves for the side to play; a `winner()` that returns `null` when there is none."
+      lessons: [skill-game-over, collection-pipelines]
+      drills: [s2-line-of-three, x2-winner, p2-winner-four]
+      parts: [p4-over]
+    - concept: "Applying and undoing moves"
+      detail: "Making a move, recording it, and undoing it so that the board and the side to move are exactly as before; why undo is what makes looking ahead possible."
+      lessons: [skill-apply-undo, mutable-collections]
+      drills: [s2-apply-undo, p2-undo-restores]
+      parts: [p3-game]
+    - concept: "Testing stateful code"
+      detail: "Arrange, act, assert on objects that change; `assertNull`, `assertFailsWith`; checking that apply-then-undo changes nothing; comparing a multi-line `toString` with `trimIndent()`."
+      lessons: [testing-state]
+      drills: [w2-assert-null, s2-trim-indent, x2-undo-test]
+      parts: [p2-board, p3-game]
+    - concept: "(Extension) Looking ahead"
+      detail: "A player that tries a move, looks at the result and undoes it; a brief, optional introduction to depth-limited minimax."
+      lessons: [skill-simple-ai, skill-apply-undo]
+      drills: [x2-minimax-depth, p2-lookahead-win]
+      parts: [p5-players]
+
+groups:
+  - id: foundations
+    title: Foundations
+    blurb: "The Kotlin you need this week, in the order the exercise uses it."
+    lessons:
+      - enums-deeper
+      - classes-deeper
+      - chars-and-coordinates
+      - arrays-and-grids
+      - mutable-collections
+      - collection-pipelines
+      - strings-building-parsing
+      - interfaces-and-players
+      - io-and-main
+      - testing-state
+  - id: ppt-skills
+    title: PPT skills
+    blurb: "The moves the exercise asks for, each worked through in a different game."
+    lessons:
+      - skill-model-the-domain
+      - skill-legal-moves
+      - skill-apply-undo
+      - skill-game-over
+      - skill-simple-ai

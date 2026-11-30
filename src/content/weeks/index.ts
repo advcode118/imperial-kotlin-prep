@@ -1,5 +1,6 @@
 import type { Week } from '../schema'
 import { week1 } from './week1'
+import { week2 } from './week2'
 
 /**
  * The course roadmap. A week with `content` is live; the rest are listed as
@@ -22,9 +23,11 @@ export const weeks: Week[] = [
     number: 2,
     title: 'Data structures',
     exercise: 'Pawn Race',
-    due: 'Fri 4 Dec 2026',
-    topics: 'Classes and data structures',
+    due: 'Fri 4 Dec 2026, 19:00',
+    dueAt: '2026-12-04T19:00:00Z', // 19:00 in London, which is on GMT in December
+    topics: 'Enums, classes, grids, mutable state, collection pipelines, game loops',
     kind: 'ppt',
+    content: week2,
   },
   {
     id: 'search-engine',

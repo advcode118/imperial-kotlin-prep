@@ -1,0 +1,202 @@
+title: Mutable collections
+summary: "`mutableListOf` as a history stack (`add`, `removeLast`, `lastOrNull`), `MutableMap` and `MutableSet`, read-only views, `buildList`, and the aliasing mistakes mutation makes possible."
+blocks:
+  - prose: |
+      In Week 1 almost every list was built once and then only read. A game is different: things happen,
+      and you need to remember what happened so that it can be undone. A `MutableList` is the natural place
+      to keep that record.
+
+      `mutableListOf<T>()` makes an empty list that can grow and shrink. Used as a **stack**, the end of
+      the list is the top:
+
+      - `add(x)` pushes onto the end.
+      - `last()` reads the top, and throws if the list is empty; `lastOrNull()` returns `null` instead.
+      - `removeLast()` pops the top and returns it; `removeAt(i)` removes from any position.
+
+      Here is the undo history of a tiny text editor, where each action records what was typed.
+  - example:
+      title: An undo stack
+      code: |
+        fun main() {
+            val text = StringBuilder()
+            val history = mutableListOf<String>()
+
+            fun type(s: String) {
+                text.append(s)
+                history.add(s)
+            }
+
+            fun undo() {
+                val last = history.lastOrNull() ?: return
+                text.setLength(text.length - last.length)
+                history.removeLast()
+            }
+
+            type("Hello")
+            type(", ")
+            type("world")
+            println(text)
+            println(history)
+
+            undo()
+            println(text)
+            println(history.last())
+
+            undo()
+            undo()
+            undo()
+            println("[$text]")
+            println(history.lastOrNull())
+        }
+  - prose: |
+      The last `undo()` calls find an empty history and simply return: `lastOrNull() ?: return` is the
+      usual way to say "if there is nothing to undo, do nothing". Calling `history.last()` there would
+      throw `NoSuchElementException`.
+
+      ## Maps and sets that change
+
+      `mutableMapOf<K, V>()` and `mutableSetOf<T>()` are the changeable versions of maps and sets.
+
+      - `map[key] = value` adds or replaces; `map[key]` returns `null` if the key is absent;
+        `map.remove(key)` removes it; `getOrPut(key) { ... }` reads, or stores and returns a default.
+      - `set.add(x)` returns `true` if `x` was new and `false` if it was already there, which is a cheap
+        way to notice repeats.
+  - example:
+      title: Seats and visits
+      code: |
+        fun main() {
+            val seats = mutableMapOf<String, String>()
+            seats["A1"] = "Ada"
+            seats["A2"] = "Grace"
+            seats["A1"] = "Alan"
+            println(seats)
+            println(seats["B7"])
+            seats.remove("A2")
+            println(seats.keys)
+
+            val counts = mutableMapOf<Char, Int>()
+            for (c in "banana") counts[c] = counts.getOrDefault(c, 0) + 1
+            println(counts)
+
+            val seen = mutableSetOf<String>()
+            for (room in listOf("hall", "kitchen", "hall", "garden")) {
+                if (!seen.add(room)) println("back in the $room")
+            }
+            println(seen)
+        }
+  - prose: |
+      ## Read-only views
+
+      A `MutableList<T>` *is* a `List<T>`, so a class can keep a private mutable list and hand out the
+      same object typed as `List<T>`. Code outside the class then cannot call `add` or `removeLast` on it,
+      and the class stays in charge of its own history.
+
+      `buildList { ... }` is a tidy way to build a list step by step: inside the braces you have a
+      mutable list to `add` to, and the result is a read-only `List`.
+  - example:
+      title: A private history with a read-only view
+      code: |
+        class Editor {
+            private val _history = mutableListOf<String>()
+            val history: List<String> get() = _history
+
+            fun record(action: String) {
+                _history.add(action)
+            }
+
+            fun undo(): String? = if (_history.isEmpty()) null else _history.removeLast()
+        }
+
+        fun main() {
+            val e = Editor()
+            e.record("bold")
+            e.record("italic")
+            println(e.history)
+            println(e.undo())
+            println(e.history)
+            // e.history.add("underline")   // does not compile: List has no add
+
+            val evens = buildList {
+                for (i in 1..10) if (i % 2 == 0) add(i)
+            }
+            println(evens)
+        }
+  - prose: |
+      A read-only view is not a copy. The `history` property above shows the *live* list, so if you keep
+      a reference to it and the editor changes later, your reference shows the change. When you need a
+      snapshot that will not change, copy it with `toList()`.
+
+      ## Aliasing
+
+      `val b = a` never copies a collection; it gives the same object a second name. With read-only lists
+      that is harmless. With mutable ones, a change made through either name is seen through both. The
+      same happens when you pass a mutable list into a function or store it in another object: they all
+      share one list.
+  - example:
+      title: Two names, one list
+      code: |
+        fun main() {
+            val a = mutableListOf(1, 2, 3)
+            val b = a
+            val snapshot = a.toList()
+            b.add(4)
+            println(a)
+            println(snapshot)
+
+            val rows = MutableList(3) { mutableListOf<Int>() }
+            rows[0].add(1)
+            println(rows)
+
+            val shared = mutableListOf<Int>()
+            val wrong = MutableList(3) { shared }
+            wrong[0].add(1)
+            println(wrong)
+        }
+  - haskell: |
+      Haskell's lists never change, so a history is a value you pass along, and undo is just keeping the
+      previous state. Kotlin keeps one changeable object and records what changed so it can be reversed.
+
+      | Haskell | Kotlin |
+      | --- | --- |
+      | `x : xs` (push on the front) | `list.add(x)` (push on the end) |
+      | `head xs`, `listToMaybe xs` | `list.last()`, `list.lastOrNull()` |
+      | `tail xs` | `list.removeLast()` (changes the list) |
+      | `Data.Map.insert k v m` (new map) | `m[k] = v` (same map, changed) |
+      | sharing is always safe | sharing a *mutable* collection means sharing its changes |
+  - check:
+      id: mutable-collections-c1
+      type: predict
+      title: Stack and alias
+      prompt: "A history used as a stack, and a second name for it."
+      code: |
+        fun main() {
+            val history = mutableListOf("a", "b")
+            val other = history
+            other.add("c")
+            println(history.removeLast())
+            println(history)
+            history.removeAt(0)
+            println(other)
+            println(other.lastOrNull())
+            history.clear()
+            println(other.lastOrNull())
+        }
+      expected: |
+        c
+        [a, b]
+        [b]
+        b
+        null
+      explanation: "`other` and `history` are the same list, so `\"c\"` added through `other` is the one `removeLast()` pops. Removing index 0 leaves `[b]` through either name, and after `clear()` there is no last element, so `lastOrNull()` gives `null`."
+  - check:
+      id: mutable-collections-c2
+      type: mc
+      title: Exposing a history safely
+      prompt: "A `Game` class keeps `private val moves = mutableListOf<String>()`. Which public property lets other code **read** the moves made so far but not add or remove any?"
+      options:
+        - "`val history: List<String> get() = moves`"
+        - "`val history: MutableList<String> get() = moves`"
+        - "`var history = moves`"
+        - "`val history = moves`"
+      answer: 0
+      explanation: "Typed as `List<String>`, the view has no `add` or `removeLast`, so only `Game` can change the history. The other three all expose the `MutableList` itself, so any caller could change it (and the `var` could even be reassigned)."

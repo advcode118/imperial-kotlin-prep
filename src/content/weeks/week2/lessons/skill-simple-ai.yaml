@@ -1,0 +1,257 @@
+title: A simple AI (extension)
+summary: "Optional: a player that chooses moves, from random to greedy (win, else block, else random) to a brief, depth-limited minimax on tic-tac-toe."
+blocks:
+  - note:
+      title: Optional extension material
+      md: |
+        Nothing in this lesson is needed for a working game. Read it once the earlier skills are solid. In
+        previous years' version of the exercise, a player that simply chose a legal move at random was enough
+        for the core of the task, and a better strategy was the kind of extra, well-commented work that the
+        A* band rewards. Check the 2026 spec and the assessment notes on Scientia.
+  - prose: |
+      A player is anything that, given a position, chooses one of the legal moves. *Interfaces and
+      interchangeable players* showed the shape: an interface with one function and several
+      implementations. This lesson fills in three strategies, each a little cleverer than the last, using
+      tic-tac-toe because it is small enough to search completely.
+
+      1. **Random**: pick any legal move, with a seeded `Random` so the choice is the same every run.
+      2. **Greedy**: if a move wins at once, play it; otherwise, if the opponent could win at once, block
+         that square; otherwise fall back on random.
+      3. **Minimax**: look several moves ahead, assuming the opponent always replies as well as possible.
+
+      Greedy and minimax both look ahead with the apply–evaluate–undo loop from *Applying and undoing
+      moves*. In tic-tac-toe, undoing a move just clears the square.
+  - example:
+      title: Random and greedy players
+      code: |
+        import kotlin.random.Random
+
+        enum class Mark {
+            X, O;
+            fun opposite(): Mark = if (this == X) O else X
+        }
+
+        typealias Cell = Pair<Int, Int>
+
+        val lines: List<List<Cell>> = buildList {
+            for (i in 0..2) {
+                add((0..2).map { i to it })
+                add((0..2).map { it to i })
+            }
+            add((0..2).map { it to it })
+            add((0..2).map { it to 2 - it })
+        }
+
+        class Board(rows: List<String> = listOf("...", "...", "...")) {
+            private val grid: Array<Array<Mark?>> = Array(3) { r ->
+                Array<Mark?>(3) { c -> Mark.entries.firstOrNull { it.name[0] == rows[r][c] } }
+            }
+
+            fun free(): List<Cell> =
+                (0..2).flatMap { r -> (0..2).map { c -> r to c } }.filter { (r, c) -> grid[r][c] == null }
+
+            fun place(cell: Cell, mark: Mark) { grid[cell.first][cell.second] = mark }
+            fun clear(cell: Cell) { grid[cell.first][cell.second] = null }
+
+            fun winner(): Mark? = lines.firstNotNullOfOrNull { line ->
+                val marks = line.map { (r, c) -> grid[r][c] }
+                marks[0]?.takeIf { first -> marks.all { it == first } }
+            }
+        }
+
+        interface Player {
+            fun choose(board: Board, me: Mark): Cell
+        }
+
+        class RandomPlayer(private val random: Random) : Player {
+            override fun choose(board: Board, me: Mark): Cell = board.free().random(random)
+        }
+
+        // A free cell where `mark` would win at once, found by trying each one and undoing it.
+        fun winningCell(board: Board, mark: Mark): Cell? =
+            board.free().firstOrNull { cell ->
+                board.place(cell, mark)
+                val wins = board.winner() == mark
+                board.clear(cell)
+                wins
+            }
+
+        class GreedyPlayer(private val fallback: Player) : Player {
+            override fun choose(board: Board, me: Mark): Cell =
+                winningCell(board, me)
+                    ?: winningCell(board, me.opposite())
+                    ?: fallback.choose(board, me)
+        }
+
+        fun main() {
+            val greedy = GreedyPlayer(RandomPlayer(Random(7)))
+
+            val canWin = Board(listOf("XX.", "OO.", "..."))
+            println(greedy.choose(canWin, Mark.X))      // X completes the top row
+            println(greedy.choose(canWin, Mark.O))      // O completes the middle row
+
+            val mustBlock = Board(listOf("X..", ".X.", "O.."))
+            println(greedy.choose(mustBlock, Mark.O))   // O blocks X's diagonal
+
+            println(greedy.choose(Board(), Mark.X))     // nothing to win or block: random, but the same every run
+        }
+  - prose: |
+      The `?:` chain reads exactly like the strategy: the first of these that is not `null`. Each
+      strategy is a separate class behind the same interface, so the game, and your tests, can use any of
+      them.
+
+      Greedy only looks one move ahead. It cannot see a **fork**: a move that creates two threats at once,
+      so the opponent can block only one. Seeing that needs a deeper search.
+
+      ## Minimax, depth-limited
+
+      Minimax scores a position by searching the moves from it. At a position where it is *my* turn, its
+      value is the **best** of the values of my moves; where it is the opponent's turn, the **worst** (for
+      me) of theirs, because we assume they play well. At the bottom, a won game scores `+10`, a lost game
+      `-10`, and anything else `0`.
+
+      The search tree grows very fast: each extra move ahead multiplies the work by the number of legal
+      moves. So real players stop at a fixed **depth** and score the position they have reached without
+      looking further. Here the depth also rewards a quick win: winning with more depth left over scores
+      higher, so the player does not dawdle.
+  - example:
+      title: Seeing a fork coming
+      code: |
+        enum class Mark {
+            X, O;
+            fun opposite(): Mark = if (this == X) O else X
+        }
+
+        typealias Cell = Pair<Int, Int>
+
+        val lines: List<List<Cell>> = buildList {
+            for (i in 0..2) {
+                add((0..2).map { i to it })
+                add((0..2).map { it to i })
+            }
+            add((0..2).map { it to it })
+            add((0..2).map { it to 2 - it })
+        }
+
+        class Board(rows: List<String> = listOf("...", "...", "...")) {
+            private val grid: Array<Array<Mark?>> = Array(3) { r ->
+                Array<Mark?>(3) { c -> Mark.entries.firstOrNull { it.name[0] == rows[r][c] } }
+            }
+
+            fun free(): List<Cell> =
+                (0..2).flatMap { r -> (0..2).map { c -> r to c } }.filter { (r, c) -> grid[r][c] == null }
+
+            fun place(cell: Cell, mark: Mark) { grid[cell.first][cell.second] = mark }
+            fun clear(cell: Cell) { grid[cell.first][cell.second] = null }
+
+            fun winner(): Mark? = lines.firstNotNullOfOrNull { line ->
+                val marks = line.map { (r, c) -> grid[r][c] }
+                marks[0]?.takeIf { first -> marks.all { it == first } }
+            }
+        }
+
+        var visited = 0
+
+        // The value of the position for `me`, with `toPlay` to move and `depth` moves left to look at.
+        fun minimax(board: Board, toPlay: Mark, me: Mark, depth: Int): Int {
+            visited++
+            val w = board.winner()
+            if (w != null) return if (w == me) 10 + depth else -10 - depth
+            val free = board.free()
+            if (free.isEmpty() || depth == 0) return 0
+            val scores = free.map { cell ->
+                board.place(cell, toPlay)
+                val score = minimax(board, toPlay.opposite(), me, depth - 1)
+                board.clear(cell)
+                score
+            }
+            return if (toPlay == me) scores.max() else scores.min()
+        }
+
+        fun scoreMoves(board: Board, me: Mark, depth: Int): Map<Cell, Int> =
+            board.free().associateWith { cell ->
+                board.place(cell, me)
+                val score = minimax(board, me.opposite(), me, depth - 1)
+                board.clear(cell)
+                score
+            }
+
+        fun main() {
+            // O to play. Taking a corner loses to a fork; an edge holds the draw.
+            val board = Board(listOf(
+                "X..",
+                ".O.",
+                "..X",
+            ))
+            val scores = scoreMoves(board, Mark.O, depth = 4)
+            println(scores)
+            println(scores.maxBy { it.value }.key)
+
+            for (depth in listOf(2, 4, 6)) {
+                visited = 0
+                scoreMoves(Board(), Mark.X, depth)
+                println("depth $depth from an empty board: $visited positions")
+            }
+        }
+  - prose: |
+      In the position above, a greedy O sees nothing to win or block and might take a corner. Minimax
+      looks four moves ahead and sees that X then makes a fork and wins, so both corners score badly and an
+      edge is chosen. The second part of the output shows how quickly the work grows with depth, even on a
+      3×3 board.
+
+      ## On a bigger board
+
+      Tic-tac-toe is small enough to search to the end. Most games are not, so a depth-limited search needs
+      an **evaluation function** to score the positions where it stops: a number saying how good the
+      position looks, for example from how many pieces each side has and how close they are to their goal.
+      Two well-known improvements, if you want to read further, are **alpha–beta pruning** (skip branches
+      that cannot change the answer) and **iterative deepening** (search depth 1, then 2, and so on, until
+      time runs out). Keep any of this optional and well tested: a player that sometimes chooses an illegal
+      move is worse than a random one.
+  - haskell: |
+      Minimax is a natural fold over a game tree, and in Haskell it is usually written that way: build the
+      (lazy) tree of positions with `unfoldTree`, cut it at a depth, then take alternate `maximum` and
+      `minimum` up the levels. The Kotlin version above does the same search without building the tree,
+      using apply and undo on one board instead.
+  - check:
+      id: skill-simple-ai-c1
+      type: predict
+      title: Minimax on a tiny tree
+      prompt: "A leaf has a score for me; an inner node is a choice. I choose at the root, my opponent at the next level."
+      code: |
+        data class Node(val score: Int = 0, val children: List<Node> = emptyList())
+
+        fun leaf(score: Int) = Node(score)
+
+        fun minimax(node: Node, myTurn: Boolean): Int =
+            if (node.children.isEmpty()) node.score
+            else {
+                val values = node.children.map { minimax(it, !myTurn) }
+                if (myTurn) values.max() else values.min()
+            }
+
+        fun main() {
+            val tree = Node(children = listOf(
+                Node(children = listOf(leaf(3), leaf(12))),
+                Node(children = listOf(leaf(8), leaf(2))),
+                Node(children = listOf(leaf(-1), leaf(14))),
+            ))
+            println(tree.children.map { minimax(it, myTurn = false) })
+            println(minimax(tree, myTurn = true))
+        }
+      expected: |
+        [3, 2, -1]
+        3
+      explanation: "After each of my three choices it is the opponent's turn, and they take the minimum: 3, 2 and -1. I take the maximum of those, 3. The branch containing 14 is worst for me, because the opponent would answer it with -1."
+  - check:
+      id: skill-simple-ai-c2
+      type: mc
+      title: The greedy order
+      prompt: "A greedy player checks, in this order: a move that wins now; a move that blocks the opponent's win; otherwise a random move. Why must *win now* come before *block*?"
+      options:
+        - "Because blocking is illegal when you can win."
+        - "Because if you can win now, the game ends with your move, so the opponent's threat no longer matters."
+        - "Because `?:` always evaluates its right-hand side first."
+        - "It does not matter; both orders choose the same move."
+      answer: 1
+      explanation: "When both a win and a block are available, blocking lets the opponent move again (and perhaps block you), while winning ends the game. The orders choose different moves exactly in that case. `?:` evaluates left to right and stops at the first non-null value."

@@ -1,0 +1,246 @@
+title: Testing stateful code
+summary: "Arrange, act, assert on objects that change; `assertNull`, `assertNotNull`, `assertTrue`/`assertFalse` and `assertFailsWith`; checking that apply-then-undo changes nothing; comparing a multi-line `toString` with `trimIndent()`."
+blocks:
+  - prose: |
+      Week 1's tests mostly called a function and checked what it returned. This week the things under
+      test *change*: a board after a move, a game after an undo. A test of a stateful object has three
+      parts, often marked with blank lines:
+
+      1. **Arrange**: build the object and put it into the state you want.
+      2. **Act**: do the one thing being tested.
+      3. **Assert**: check the result, and the new state.
+
+      Each test builds its own fresh object. JUnit creates a new instance of the test class for every
+      test, and runs the tests in no particular order, so nothing one test does can be relied on by
+      another.
+
+      Beyond `assertEquals`, you will want:
+
+      - `assertTrue(x)`, `assertFalse(x)` for conditions;
+      - `assertNull(x)`, `assertNotNull(x)` for the many functions this week that return `null` for
+        "nothing" or "invalid";
+      - `assertFailsWith<SomeException> { ... }`, which passes only if the block throws that exception.
+
+      Here are tests of a small parking-garage class.
+  - example:
+      title: Arrange, act, assert
+      mode: test
+      code: |
+        import kotlin.test.Test
+        import kotlin.test.assertEquals
+        import kotlin.test.assertFailsWith
+        import kotlin.test.assertFalse
+        import kotlin.test.assertNotNull
+        import kotlin.test.assertNull
+        import kotlin.test.assertTrue
+
+        class Garage(val size: Int) {
+            private val bays = arrayOfNulls<String>(size)
+
+            fun park(plate: String): Int? {
+                val free = bays.indexOfFirst { it == null }
+                if (free == -1) return null
+                bays[free] = plate
+                return free
+            }
+
+            fun leave(bay: Int) {
+                require(bay in 0 until size) { "no bay $bay" }
+                bays[bay] = null
+            }
+
+            fun isFull(): Boolean = bays.none { it == null }
+            fun plateIn(bay: Int): String? = bays.getOrNull(bay)
+        }
+
+        class GarageTest {
+            @Test
+            fun `parking uses the first free bay`() {
+                val g = Garage(3)
+                g.park("AB12")
+
+                val bay = g.park("CD34")
+
+                assertEquals(1, bay)
+                assertEquals("CD34", g.plateIn(1))
+            }
+
+            @Test
+            fun `a full garage refuses another car`() {
+                val g = Garage(1)
+                assertNotNull(g.park("AB12"))
+
+                assertTrue(g.isFull())
+                assertNull(g.park("CD34"))
+            }
+
+            @Test
+            fun `leaving frees the bay`() {
+                val g = Garage(1)
+                g.park("AB12")
+
+                g.leave(0)
+
+                assertFalse(g.isFull())
+                assertNull(g.plateIn(0))
+            }
+
+            @Test
+            fun `leaving a bay that does not exist is an error`() {
+                val g = Garage(2)
+                assertFailsWith<IllegalArgumentException> { g.leave(5) }
+            }
+        }
+  - prose: |
+      ## Apply, then undo, changes nothing
+
+      If a class can apply and undo changes, one of the most valuable tests is: record what the object
+      looks like, apply something, undo it, and check it looks exactly as before. "Looks like" has to
+      include everything the undo is meant to restore: the grid, whose turn it is, the history. Comparing
+      `toString()` before and after is a cheap way to compare a whole board at once, provided `toString`
+      shows everything that matters.
+
+      Testing several steps in a row (apply, apply, undo, undo) catches bugs a single step would miss,
+      such as undo restoring the wrong side to move.
+
+      ## Multi-line expected output
+
+      When `toString` draws a grid, the expected value is several lines long. A raw string, between
+      `"""` marks, can span lines; `trimIndent()` removes the common indentation (and the first and last
+      line if they are blank), so the expected grid can be indented to match the code around it.
+      Notice that the result does **not** end in a newline: if your `toString` ends every row with one,
+      add `+ "\n"` to the expected value, or compare with `.trimEnd()`.
+  - example:
+      title: Undo, and a drawn grid
+      mode: test
+      code: |
+        import kotlin.test.Test
+        import kotlin.test.assertEquals
+        import kotlin.test.assertNull
+
+        enum class Mark { X, O }
+
+        class TicTacToe {
+            private val grid = Array(3) { arrayOfNulls<Mark>(3) }
+            private val history = mutableListOf<Pair<Int, Int>>()
+            var toPlay = Mark.X
+                private set
+
+            fun play(row: Int, col: Int) {
+                grid[row][col] = toPlay
+                history.add(row to col)
+                toPlay = if (toPlay == Mark.X) Mark.O else Mark.X
+            }
+
+            fun undo() {
+                val (row, col) = history.removeLast()
+                grid[row][col] = null
+                toPlay = if (toPlay == Mark.X) Mark.O else Mark.X
+            }
+
+            fun at(row: Int, col: Int): Mark? = grid[row][col]
+
+            override fun toString(): String =
+                grid.joinToString("\n") { r -> r.joinToString("") { it?.name ?: "." } }
+        }
+
+        class TicTacToeTest {
+            @Test
+            fun `play then undo restores the board and the side to move`() {
+                val game = TicTacToe()
+                game.play(1, 1)
+                val before = game.toString()
+                val toPlayBefore = game.toPlay
+
+                game.play(0, 2)
+                game.undo()
+
+                assertEquals(before, game.toString())
+                assertEquals(toPlayBefore, game.toPlay)
+                assertNull(game.at(0, 2))
+            }
+
+            @Test
+            fun `two moves undone in reverse order give an empty board`() {
+                val game = TicTacToe()
+                val empty = game.toString()
+                game.play(0, 0)
+                game.play(2, 2)
+
+                game.undo()
+                game.undo()
+
+                assertEquals(empty, game.toString())
+                assertEquals(Mark.X, game.toPlay)
+            }
+
+            @Test
+            fun `toString draws the grid row by row`() {
+                val game = TicTacToe()
+                game.play(0, 0)
+                game.play(1, 1)
+                game.play(2, 0)
+
+                val expected = """
+                    X..
+                    .O.
+                    X..
+                """.trimIndent()
+                assertEquals(expected, game.toString())
+            }
+        }
+  - prose: |
+      ## Choosing what to test
+
+      As in Week 1, reaching an A in previous years needed evidence of *productive* testing, so a few
+      well-chosen tests beat many that check the same thing. For a game, good candidates are:
+
+      - the edges: a corner square, the first and last row, an empty board, a full one;
+      - every kind of move, including the rare ones;
+      - invalid input to a parser, which should give `null` rather than a crash;
+      - apply-then-undo for each kind of move;
+      - the end of the game: a win for each side, and the case where nobody can move.
+
+      When a test fails, the message shows *expected* and *actual*; for a drawn board, look first for
+      a missing or extra newline, then for rows in the wrong order.
+  - haskell: |
+      | Haskell (HUnit/QuickCheck) | Kotlin (`kotlin.test`) |
+      | --- | --- |
+      | `assertEqual "msg" expected actual` | `assertEquals(expected, actual)` |
+      | checking a function returns `Nothing` | `assertNull(f(x))` |
+      | `shouldThrow` / evaluating to `error` | `assertFailsWith<IllegalArgumentException> { ... }` |
+      | `prop_undo s m = undo (apply m s) == s` | apply, undo, then `assertEquals(before, after)` on the same object |
+      | multi-line string with `unlines` | `"""..."""`.`trimIndent()` |
+  - check:
+      id: testing-state-c1
+      type: predict
+      title: Raw strings and trimIndent
+      prompt: "What does `trimIndent()` leave?"
+      code: |
+        fun main() {
+            val s = """
+                ab
+                  c
+                d
+            """.trimIndent()
+            println(s.lines())
+            println(s.length)
+            println(s.endsWith("\n"))
+        }
+      expected: |
+        [ab,   c, d]
+        8
+        false
+      explanation: "The blank first and last lines go, and the common indentation (16 spaces) is removed, so `c` keeps the two extra spaces. That leaves `ab`, `  c` and `d` joined by two newlines: 2 + 1 + 3 + 1 + 1 = 8 characters, with no newline at the end."
+  - check:
+      id: testing-state-c2
+      type: mc
+      title: A test that would catch the bug
+      prompt: "An `undo()` puts the piece back correctly but forgets to switch the side to move back. Which test fails because of it?"
+      options:
+        - "Play one move, undo it, then `assertEquals(Mark.X, game.toPlay)`"
+        - "Play one move, undo it, then `assertNull(game.at(row, col))`"
+        - "Play one move, then `assertEquals(Mark.X, game.at(row, col))`"
+        - "On a new game, `assertEquals(Mark.X, game.toPlay)`"
+      answer: 0
+      explanation: "Only the first checks the side to move after an undo: with the bug it is still `O`. The second checks the square, which the buggy undo does restore. The third and fourth never call `undo` at all. This is why an apply-then-undo test should compare *everything* undo is supposed to restore."

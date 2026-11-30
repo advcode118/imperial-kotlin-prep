@@ -1,0 +1,252 @@
+title: Applying and undoing moves
+summary: "Making a move, recording it on a history stack, and unmaking it exactly; what a move must remember; why undo is what makes looking ahead possible."
+blocks:
+  - prose: |
+      A game object changes as it is played: pieces move, pieces disappear, the turn passes. Being able to
+      **undo** a move, putting everything back exactly as it was, is useful for a person ("take that
+      back"), but it matters far more for a program. A player that wants to know what a move leads to can
+      *make* the move, look at the result, and *unmake* it, without copying the whole game each time.
+
+      ## Three rules for undo
+
+      1. **Record enough to reverse the move.** Moving a piece from `a` to `b` is easy to reverse, *unless*
+         something was standing on `b`. A capture destroys information, so the move must remember what was
+         captured.
+      2. **Keep a history stack.** Each applied move is added to the end of a `MutableList`; undo takes the
+         *last* one off with `removeLast()`. Undoing in the opposite order to applying is what makes several
+         undos in a row correct.
+      3. **Reverse everything the move changed**, in reverse order: the board, any counters, and whose turn
+         it is.
+
+      The game below is a 3×3 board of red and blue tokens. A token steps one square in any direction and
+      may land on an opponent's token, capturing it. Row 0 is the top line of the drawing.
+  - example:
+      title: A move that remembers its capture
+      code: |
+        enum class Side {
+            RED, BLUE;
+            fun opposite(): Side = if (this == RED) BLUE else RED
+        }
+
+        data class Square(val col: Int, val row: Int) {
+            override fun toString(): String = "($col,$row)"
+        }
+
+        data class Move(val from: Square, val to: Square, val captured: Side?)
+
+        class Game(rows: List<String>) {
+            private val grid: Array<Array<Side?>> = Array(rows.size) { r ->
+                Array<Side?>(rows[r].length) { c ->
+                    when (rows[r][c]) {
+                        'R' -> Side.RED
+                        'B' -> Side.BLUE
+                        else -> null
+                    }
+                }
+            }
+            private val history = mutableListOf<Move>()
+            var toPlay = Side.RED
+                private set
+
+            fun at(s: Square): Side? = grid[s.row][s.col]
+
+            fun move(from: Square, to: Square): Move {
+                require(at(from) == toPlay) { "no $toPlay token on $from" }
+                val move = Move(from, to, captured = at(to))
+                grid[to.row][to.col] = grid[from.row][from.col]
+                grid[from.row][from.col] = null
+                history.add(move)
+                toPlay = toPlay.opposite()
+                return move
+            }
+
+            fun undo() {
+                val move = history.removeLast()
+                grid[move.from.row][move.from.col] = grid[move.to.row][move.to.col]
+                grid[move.to.row][move.to.col] = move.captured
+                toPlay = toPlay.opposite()
+            }
+
+            override fun toString(): String =
+                grid.joinToString("\n") { row -> row.joinToString("") { it?.name?.take(1) ?: "." } }
+        }
+
+        fun main() {
+            val game = Game(listOf(
+                "R..",
+                ".B.",
+                "..R",
+            ))
+            val before = game.toString()
+
+            println(game.move(Square(0, 0), Square(1, 1)))
+            println(game)
+            println("${game.toPlay} to play")
+
+            game.undo()
+            println(game)
+            println(game.toString() == before && game.toPlay == Side.RED)
+        }
+  - prose: |
+      Without the `captured` field, `undo` could move the red token back but would have to leave the middle
+      square empty: the blue token would be lost. Whenever applying a move *overwrites* something, the move
+      (or the history entry) has to keep a copy of what was overwritten.
+
+      ## Looking ahead with apply and undo
+
+      Now the payoff. To ask "what happens if I play this?", apply the move, ask your question of the
+      resulting position, and undo. Because each undo exactly reverses its move, the game is unchanged at
+      the end of the loop, however many moves were tried.
+  - example:
+      title: Try every move, then put it back
+      code: |
+        enum class Side {
+            RED, BLUE;
+            fun opposite(): Side = if (this == RED) BLUE else RED
+        }
+
+        data class Square(val col: Int, val row: Int) {
+            override fun toString(): String = "($col,$row)"
+        }
+
+        data class Move(val from: Square, val to: Square, val captured: Side?)
+
+        val steps: List<Pair<Int, Int>> =
+            listOf(-1, 0, 1).flatMap { dr -> listOf(-1, 0, 1).map { dc -> dc to dr } }
+                .filter { it != (0 to 0) }
+
+        class Game(rows: List<String>) {
+            private val grid: Array<Array<Side?>> = Array(rows.size) { r ->
+                Array<Side?>(rows[r].length) { c ->
+                    when (rows[r][c]) {
+                        'R' -> Side.RED
+                        'B' -> Side.BLUE
+                        else -> null
+                    }
+                }
+            }
+            private val history = mutableListOf<Move>()
+            var toPlay = Side.RED
+                private set
+
+            fun at(s: Square): Side? = grid[s.row][s.col]
+
+            fun count(side: Side): Int = grid.sumOf { row -> row.count { it == side } }
+
+            fun legalMoves(): List<Pair<Square, Square>> =
+                grid.indices.flatMap { r -> grid[r].indices.map { c -> Square(c, r) } }
+                    .filter { at(it) == toPlay }
+                    .flatMap { from ->
+                        steps.map { (dc, dr) -> Square(from.col + dc, from.row + dr) }
+                            .filter { it.row in grid.indices && it.col in grid[it.row].indices }
+                            .filter { at(it) != toPlay }
+                            .map { to -> from to to }
+                    }
+
+            fun move(from: Square, to: Square) {
+                history.add(Move(from, to, captured = at(to)))
+                grid[to.row][to.col] = grid[from.row][from.col]
+                grid[from.row][from.col] = null
+                toPlay = toPlay.opposite()
+            }
+
+            fun undo() {
+                val move = history.removeLast()
+                grid[move.from.row][move.from.col] = grid[move.to.row][move.to.col]
+                grid[move.to.row][move.to.col] = move.captured
+                toPlay = toPlay.opposite()
+            }
+
+            override fun toString(): String =
+                grid.joinToString("\n") { row -> row.joinToString("") { it?.name?.take(1) ?: "." } }
+        }
+
+        fun main() {
+            val game = Game(listOf("R..", ".B.", "..R"))
+            val snapshot = game.toString()
+
+            for ((from, to) in game.legalMoves()) {
+                game.move(from, to)
+                val blueLeft = game.count(Side.BLUE)
+                val replies = game.legalMoves().size
+                game.undo()
+                println("$from->$to: blue tokens $blueLeft, blue replies $replies")
+            }
+            println(game.toString() == snapshot && game.toPlay == Side.RED)
+        }
+  - prose: |
+      This is the whole idea behind a computer player that looks ahead: a loop of apply, evaluate, undo.
+      The last lesson, *A simple AI*, builds on it.
+
+      The other way to look ahead is to **copy** the game and play the move on the copy. That is simpler to
+      get right, and fine for a single step, but a copy of the whole board for every position examined gets
+      expensive when you look several moves deep. If you do copy, remember from *Arrays and grids* that a
+      grid must be copied row by row (`grid.map { it.copyOf() }`), or the copy shares its rows with the
+      original.
+
+      ## Test it
+
+      The test that catches almost every undo bug is the one from *Testing stateful code*: record the
+      position (its `toString`, the side to play, the length of the history), apply a move, undo it, and
+      check that all of them are back. Do it for an ordinary move *and* for a capture, and for two moves
+      undone in a row.
+  - note:
+      title: In the lab
+      md: |
+        In previous years' version of the exercise, the game class had a move history and functions to apply
+        and to undo a move, and some moves changed more than one square (a capture *en passant* removes a
+        pawn from a square the moving pawn does not land on). Whatever the 2026 names are, the three rules
+        above apply: record enough, use the history as a stack, reverse everything. Check the spec on Scientia.
+  - haskell: |
+      In Haskell you never need undo: positions are immutable, so "looking ahead" just builds a new position
+      and the old one is still there.
+
+      ```haskell
+      results = [ evaluate (apply m pos) | m <- legalMoves pos ]   -- pos is untouched
+      ```
+
+      Kotlin can work that way too, with copying. Mutation plus undo is the alternative that avoids building a
+      new board for every position: you pay for it by having to reverse every change exactly, which is why it
+      needs tests.
+  - check:
+      id: skill-apply-undo-c1
+      type: predict
+      title: A stack of changes
+      prompt: "Each `add` records what it added; `undo` takes the last one back."
+      code: |
+        fun main() {
+            val history = mutableListOf<Int>()
+            var total = 0
+            fun add(n: Int) {
+                total += n
+                history.add(n)
+            }
+            fun undo() {
+                total -= history.removeLast()
+            }
+
+            add(5); add(3); add(10)
+            undo()
+            println(total)
+            add(1)
+            undo(); undo()
+            println(total)
+            println(history)
+        }
+      expected: |
+        8
+        5
+        [5]
+      explanation: "After three adds the total is 18; undo removes the last entry, 10, giving 8. Adding 1 gives 9; undoing twice removes 1 and then 3, leaving 5 with only `[5]` in the history."
+  - check:
+      id: skill-apply-undo-c2
+      type: mc
+      title: What a capture must remember
+      prompt: "A move takes a piece from `from` to `to`, capturing whatever was on `to`. To undo it exactly, what must be recorded when the move is applied?"
+      options:
+        - "Only `from` and `to`; undo can work out the rest from the board."
+        - "`from`, `to`, and what was on `to` before the move."
+        - "A copy of the whole board, because undo is impossible otherwise."
+        - "Nothing: undo can replay the game from the start instead."
+      answer: 1
+      explanation: "After the move, the captured piece is no longer anywhere on the board, so the board alone cannot tell undo what to put back. Recording what was on `to` is enough. Copying the board or replaying the game would also work, but both are far more work than one extra field."

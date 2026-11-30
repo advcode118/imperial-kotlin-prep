@@ -1,0 +1,163 @@
+title: Collection pipelines
+summary: "`flatMap`, `mapNotNull`, `filter`, `count`, `any`/`all`/`none`, `maxByOrNull`, `groupBy`, `sumOf`, `sortedBy` and `firstOrNull { }`; generating candidates as a pipeline, and sequences briefly."
+blocks:
+  - prose: |
+      Week 1 used `map` and `filter` on lists of requests. The same style is the cleanest way to answer
+      the questions a game keeps asking: *which moves are possible from here? is any of them a win? which
+      one is best?* Each step takes a collection and returns a new one, so the answer reads top to bottom.
+
+      The functions you will reach for most:
+
+      | Function | Gives |
+      | --- | --- |
+      | `filter { }` | the elements for which the condition holds |
+      | `map { }` | one result per element |
+      | `mapNotNull { }` | one result per element, dropping the `null`s |
+      | `flatMap { }` | a list per element, joined into one list |
+      | `count { }` | how many satisfy the condition |
+      | `any { }`, `all { }`, `none { }` | `Boolean`s: at least one, every one, not one |
+      | `firstOrNull { }` | the first that satisfies it, or `null` |
+      | `maxByOrNull { }`, `minByOrNull { }` | the element with the largest or smallest key, or `null` if empty |
+      | `sumOf { }` | the total of a number computed per element |
+      | `sortedBy { }`, `groupBy { }` | a sorted copy; a `Map` from key to the elements with that key |
+  - example:
+      title: The everyday pipeline
+      code: |
+        data class Book(val title: String, val author: String, val pages: Int)
+
+        fun main() {
+            val shelf = listOf(
+                Book("Emma", "Austen", 474),
+                Book("Persuasion", "Austen", 249),
+                Book("Dracula", "Stoker", 418),
+                Book("Ivanhoe", "Scott", 512),
+            )
+            println(shelf.filter { it.pages > 400 }.map { it.title })
+            println(shelf.count { it.author == "Austen" })
+            println(shelf.any { it.pages > 500 })
+            println(shelf.all { it.pages > 300 })
+            println(shelf.none { it.author == "Brontë" })
+            println(shelf.firstOrNull { it.title.startsWith("D") }?.author)
+            println(shelf.maxByOrNull { it.pages }?.title)
+            println(emptyList<Book>().maxByOrNull { it.pages })
+            println(shelf.sumOf { it.pages })
+            println(shelf.sortedBy { it.pages }.map { it.title })
+            println(shelf.groupBy { it.author }.mapValues { (_, books) -> books.size })
+        }
+  - prose: |
+      ## `flatMap` and `mapNotNull`: generating candidates
+
+      Move generation usually has two stages. First, for every piece, list the places it might go:
+      each piece gives a *list*, and `flatMap` joins those lists into one. Second, throw away the
+      candidates that are impossible: off the edge of the board, or blocked. `mapNotNull` fits when a
+      helper returns `null` for "no such square"; `filter` fits when you have a yes/no test.
+
+      Here is a delivery robot on a small warehouse floor. It can step one square up, down, left or right,
+      but not off the floor and not into a shelf.
+  - example:
+      title: Where can the robots go?
+      code: |
+        data class Cell(val row: Int, val col: Int)
+
+        const val ROWS = 3
+        const val COLS = 4
+        val shelves = setOf(Cell(1, 1), Cell(1, 2))
+
+        fun cellOrNull(row: Int, col: Int): Cell? =
+            if (row in 0 until ROWS && col in 0 until COLS) Cell(row, col) else null
+
+        val steps = listOf(-1 to 0, 1 to 0, 0 to -1, 0 to 1)
+
+        fun movesFrom(c: Cell): List<Cell> =
+            steps.mapNotNull { (dr, dc) -> cellOrNull(c.row + dr, c.col + dc) }
+                .filter { it !in shelves }
+
+        fun main() {
+            println(movesFrom(Cell(0, 0)))
+            println(movesFrom(Cell(0, 1)))
+
+            val robots = listOf(Cell(0, 0), Cell(2, 3))
+            val all = robots.flatMap { from -> movesFrom(from).map { to -> from to to } }
+            println(all.size)
+            all.forEach { (from, to) -> println("(${from.row},${from.col}) -> (${to.row},${to.col})") }
+            println(all.any { (_, to) -> to == Cell(2, 2) })
+        }
+  - prose: |
+      Notice how each step answers one question: `mapNotNull` handles the edge of the board and `filter`
+      handles blockers. When a rule is wrong, there is one line to look at. A board game's legal moves
+      come out of the same shape: for each of my pieces, the squares it could reach, minus those the
+      rules forbid. Questions about the game then become one-liners on that list: "can I move at all?" is
+      `moves.isNotEmpty()`, and "is there a winning move?" is `moves.any { ... }`.
+
+      ## Sequences, briefly
+
+      Every list function above builds a whole new list at each step. For the sizes in a lab exercise
+      that does not matter. `asSequence()` makes the steps lazy instead: each element goes through the
+      whole pipeline before the next one starts, and a step such as `first { }` stops the work as soon
+      as it has an answer. You do not need sequences this week; recognise them when you see them.
+  - example:
+      title: Lazy evaluation stops early
+      code: |
+        fun main() {
+            val result = (1..1_000_000).asSequence()
+                .map { it * it }
+                .filter { it % 7 == 0 }
+                .first()
+            println(result)
+
+            val checked = mutableListOf<Int>()
+            val firstBig = listOf(3, 8, 12, 20).asSequence()
+                .onEach { checked.add(it) }
+                .first { it > 10 }
+            println(firstBig)
+            println(checked)
+        }
+  - haskell: |
+      These are the list functions you know, under different names, called with a dot instead of applied.
+
+      | Haskell | Kotlin |
+      | --- | --- |
+      | `concatMap f xs`, or a list comprehension | `xs.flatMap(f)` |
+      | `mapMaybe f xs` | `xs.mapNotNull(f)` |
+      | `length (filter p xs)` | `xs.count(p)` |
+      | `any p xs`, `all p xs` | `xs.any(p)`, `xs.all(p)` |
+      | `find p xs` | `xs.firstOrNull(p)` |
+      | `maximumBy (comparing f) xs` (fails on `[]`) | `xs.maxByOrNull(f)` (`null` on empty) |
+      | `sortOn f xs` | `xs.sortedBy(f)` |
+      | laziness by default | lists are strict; `asSequence()` for lazy |
+  - check:
+      id: collection-pipelines-c1
+      type: predict
+      title: A small pipeline
+      prompt: "Neighbours of each number, then some questions about them."
+      code: |
+        fun main() {
+            val xs = listOf(1, 5, 9)
+            val near = xs.flatMap { listOf(it - 1, it + 1) }
+            println(near)
+            println(near.filter { it in 1..8 })
+            println(xs.mapNotNull { if (it > 3) it * 10 else null })
+            println(near.count { it % 2 == 0 })
+            println(near.maxByOrNull { -it })
+            println(xs.none { it > 9 })
+        }
+      expected: |
+        [0, 2, 4, 6, 8, 10]
+        [2, 4, 6, 8]
+        [50, 90]
+        6
+        0
+        true
+      explanation: "Each number gives a list of two, and `flatMap` joins them. `filter` keeps those in 1..8. `mapNotNull` drops the `null` for 1. All six neighbours are even. `maxByOrNull { -it }` picks the element whose *negation* is largest, i.e. the smallest, 0. No number in `xs` exceeds 9."
+  - check:
+      id: collection-pipelines-c2
+      type: mc
+      title: Is the player stuck?
+      prompt: "`pieces: List<Cell>` holds a player's pieces and `movesFrom(c): List<Cell>` gives one piece's legal destinations. Which expression is `true` exactly when the player has **no** legal move?"
+      options:
+        - "`pieces.all { movesFrom(it).isEmpty() }`"
+        - "`pieces.any { movesFrom(it).isEmpty() }`"
+        - "`pieces.map { movesFrom(it) }.isEmpty()`"
+        - "`pieces.flatMap { movesFrom(it) }.size == pieces.size`"
+      answer: 0
+      explanation: "The player is stuck when every piece is stuck. `pieces.flatMap { movesFrom(it) }.isEmpty()` would also work. `any` is true if just one piece is stuck. `map` gives one (possibly empty) list per piece, so it is only empty when there are no pieces. The last compares the number of moves with the number of pieces, which means nothing."

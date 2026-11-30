@@ -1,0 +1,228 @@
+title: Detecting the end of the game
+summary: "Wins, draws and 'no legal moves': a `winner()` that returns `null` when there is none, and an `isOver()` that checks things in the right order."
+blocks:
+  - prose: |
+      A game loop keeps asking two questions: *is the game over?* and, if so, *who won?* The usual shape is
+      two functions:
+
+      - `winner(): Side?` returns the winning side, or `null` if nobody has won (yet, or at all).
+      - `isOver(): Boolean` is true when the game cannot continue: someone has won, or the board is full,
+        or the side to play has no legal move, depending on the game's rules.
+
+      Keeping them separate matters, because "over" and "won" are different: a draw is over with no winner.
+
+      ## Winning lines in tic-tac-toe
+
+      In tic-tac-toe you win with three of your marks in a row, column or diagonal. Rather than writing
+      eight `if`s, list the eight **lines** as data, then ask whether any line is full of one mark. The
+      same idea works for any "N in a row" game: generate the lines once, then the check is a pipeline.
+  - example:
+      title: winner() from a list of lines
+      code: |
+        enum class Mark { X, O }
+
+        val lines: List<List<Pair<Int, Int>>> = buildList {
+            for (i in 0..2) {
+                add((0..2).map { i to it })     // row i
+                add((0..2).map { it to i })     // column i
+            }
+            add((0..2).map { it to it })        // diagonal
+            add((0..2).map { it to 2 - it })    // the other diagonal
+        }
+
+        fun parse(rows: List<String>): Array<Array<Mark?>> = Array(3) { r ->
+            Array<Mark?>(3) { c ->
+                when (rows[r][c]) {
+                    'X' -> Mark.X
+                    'O' -> Mark.O
+                    else -> null
+                }
+            }
+        }
+
+        fun winner(grid: Array<Array<Mark?>>): Mark? =
+            lines.firstNotNullOfOrNull { line ->
+                val marks = line.map { (r, c) -> grid[r][c] }
+                val first = marks[0]
+                if (first != null && marks.all { it == first }) first else null
+            }
+
+        fun main() {
+            println(lines.size)
+            println(winner(parse(listOf("XO.", "XO.", "X.."))))
+            println(winner(parse(listOf("O.X", ".X.", "X.O"))))
+            println(winner(parse(listOf("XOX", "XOO", "OXX"))))
+            println(winner(parse(listOf("...", "...", "..."))))
+        }
+  - prose: |
+      `firstNotNullOfOrNull { }` applies the lambda to each line in turn and returns the first result that is
+      not `null`, or `null` if every result is. It is `map { }` then `firstOrNull { it != null }`, done in
+      one step. Note the `first != null` test: a line of three empty squares is "all the same" too, and must
+      not count as a win for nobody.
+
+      ## Over, won, or drawn
+
+      With `winner()` in hand, the end of tic-tac-toe is: someone has won, or the board is full. The order
+      of the checks matters. The move that fills the last square can also complete a line, and then the
+      result is a win, not a draw, so check for a winner *first*.
+  - example:
+      title: Describing the result
+      code: |
+        enum class Mark { X, O }
+
+        val lines: List<List<Pair<Int, Int>>> = buildList {
+            for (i in 0..2) {
+                add((0..2).map { i to it })
+                add((0..2).map { it to i })
+            }
+            add((0..2).map { it to it })
+            add((0..2).map { it to 2 - it })
+        }
+
+        class Board(rows: List<String>) {
+            private val grid: Array<Array<Mark?>> = Array(3) { r ->
+                Array<Mark?>(3) { c -> Mark.entries.firstOrNull { it.name[0] == rows[r][c] } }
+            }
+
+            fun winner(): Mark? = lines.firstNotNullOfOrNull { line ->
+                val marks = line.map { (r, c) -> grid[r][c] }
+                marks[0]?.takeIf { first -> marks.all { it == first } }
+            }
+
+            fun isFull(): Boolean = grid.all { row -> row.all { it != null } }
+
+            fun isOver(): Boolean = winner() != null || isFull()
+
+            fun result(): String {
+                val w = winner()
+                return when {
+                    w != null -> "$w wins"
+                    isFull() -> "draw"
+                    else -> "still playing"
+                }
+            }
+        }
+
+        fun main() {
+            for (rows in listOf(
+                listOf("XXX", "OOX", "XOO"),   // full, and X has the top row
+                listOf("XOX", "XOO", "OXX"),   // full, no line
+                listOf("XO.", ".X.", "..O"),   // neither
+            )) {
+                val board = Board(rows)
+                println("${board.isOver()} ${board.result()}")
+            }
+        }
+  - prose: |
+      ## When the side to play cannot move
+
+      Some games end differently: not because a line is complete or the board is full, but because the side
+      to play has **no legal move**. The test is then simply that the list of legal moves is empty, which is
+      one more reason to have a single, trustworthy function that generates them.
+
+      Here is a race between two kings on a small board with walls. Red wins by reaching the top row, blue
+      by reaching the bottom row. Kings step up, down, left or right, never onto a wall or the other king.
+      If the side to play has nowhere to go, the game is over with no winner.
+  - example:
+      title: A race that can also end in a stalemate
+      code: |
+        enum class Side { RED, BLUE }
+
+        data class Square(val col: Int, val row: Int)
+
+        class Race(
+            private val size: Int,
+            private val walls: Set<Square>,
+            private val kings: Map<Side, Square>,
+            val toPlay: Side,
+        ) {
+            private fun goalRow(side: Side): Int = when (side) {
+                Side.RED -> size - 1
+                Side.BLUE -> 0
+            }
+
+            fun moves(side: Side): List<Square> {
+                val from = kings.getValue(side)
+                return listOf(0 to 1, 1 to 0, 0 to -1, -1 to 0)
+                    .map { (dc, dr) -> Square(from.col + dc, from.row + dr) }
+                    .filter { it.col in 0 until size && it.row in 0 until size }
+                    .filter { it !in walls && it !in kings.values }
+            }
+
+            fun winner(): Side? = Side.entries.firstOrNull { kings.getValue(it).row == goalRow(it) }
+
+            fun isOver(): Boolean = winner() != null || moves(toPlay).isEmpty()
+        }
+
+        fun main() {
+            val walls = setOf(Square(1, 0), Square(0, 1))
+
+            val reached = Race(3, emptySet(), mapOf(Side.RED to Square(0, 2), Side.BLUE to Square(2, 1)), Side.BLUE)
+            println("${reached.winner()} ${reached.isOver()}")
+
+            val stuck = Race(3, walls, mapOf(Side.RED to Square(0, 0), Side.BLUE to Square(2, 2)), Side.RED)
+            println("${stuck.winner()} ${stuck.moves(Side.RED)} ${stuck.isOver()}")
+
+            val playing = Race(3, walls, mapOf(Side.RED to Square(0, 0), Side.BLUE to Square(2, 2)), Side.BLUE)
+            println("${playing.winner()} ${playing.moves(Side.BLUE).size} ${playing.isOver()}")
+        }
+  - prose: |
+      The last two positions are the same board; only the side to play differs. Red, boxed in by walls, is
+      stuck, so when it is red's turn the game is over. When it is blue's turn, blue can move and the game
+      goes on. "No legal moves" is always about the side *to play*.
+
+      Tests for game-over code should cover each way of ending and the cases just short of them: a line of
+      two, a nearly full board, a piece one step from its goal, and a side with exactly one move left.
+  - note:
+      title: In the lab
+      md: |
+        In previous years' version of the exercise, there were two ways to win (reaching the far side, or
+        capturing every opposing piece) and the game also ended, with no winner, when the side to play had no
+        legal move. Check the 2026 spec on Scientia for the exact conditions and what `winner()` should return
+        in each case.
+  - haskell: |
+      `winner()` returning `Mark?` is `winner :: Board -> Maybe Mark`. `firstNotNullOfOrNull` is the
+      Kotlin cousin of `listToMaybe . mapMaybe f`, or of `asum (map f lines)` over `Maybe`.
+  - check:
+      id: skill-game-over-c1
+      type: predict
+      title: The first winning line
+      prompt: "A tic-tac-toe board as a 9-character string, read row by row; `.` is empty."
+      code: |
+        val lines = listOf(
+            listOf(0, 1, 2), listOf(3, 4, 5), listOf(6, 7, 8),
+            listOf(0, 3, 6), listOf(1, 4, 7), listOf(2, 5, 8),
+            listOf(0, 4, 8), listOf(2, 4, 6),
+        )
+
+        fun winner(cells: String): Char? =
+            lines.map { line -> line.map { cells[it] } }
+                .firstOrNull { marks -> marks[0] != '.' && marks.all { it == marks[0] } }
+                ?.get(0)
+
+        fun main() {
+            println(winner("XO.XO.X.."))
+            println(winner("OXXXO...O"))
+            println(winner("XOXXOOOXX"))
+            println(winner("..O.O.O.."))
+            println(winner("XXXOOO..."))
+        }
+      expected: |
+        X
+        O
+        null
+        O
+        X
+      explanation: "The first board has X down the left column (0, 3, 6); the second has O on the diagonal 0, 4, 8; the third is a full board with no line; the fourth has O on the other diagonal 2, 4, 6. The last could never happen in a real game, but `firstOrNull` returns the first complete line in the list, the top row of X."
+  - check:
+      id: skill-game-over-c2
+      type: mc
+      title: The order of the checks
+      prompt: "A tic-tac-toe `result()` is written as `when { isFull() -> \"draw\"; winner() != null -> \"${winner()} wins\"; else -> \"still playing\" }`. When does it give the wrong answer?"
+      options:
+        - "Never: a full board is always a draw."
+        - "When the last empty square is filled by a move that completes a line: it says \"draw\" instead of a win."
+        - "When the board is empty: it says \"draw\"."
+        - "When a player wins before the board is full: it says \"still playing\"."
+      answer: 1
+      explanation: "`when` takes the first branch whose condition holds. A board that is full *and* has a line reaches the `isFull()` branch first. Checking for a winner first fixes it; a win before the board is full is already handled correctly."
