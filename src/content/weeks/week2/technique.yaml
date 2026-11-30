@@ -1,0 +1,146 @@
+intro: |
+  How to work through the lab itself. Sections marked **From the spec** restate what previous years'
+  specifications and the course's general rules say; the 2026 specification was not available when this
+  was written, so check each point against it on Scientia. Sections marked **General advice** are
+  suggestions from this site, not Imperial policy; if anything here disagrees with the specification, your
+  lecturers or your tutors, they are right.
+sections:
+  - id: getting-the-code
+    title: Getting the skeleton
+    source: spec
+    md: |
+      As for previous exercises, the skeleton should be in a GitLab repository created for you. The
+      pattern so far has been the one below; take the exact repository name from Scientia, and put your
+      own username in place of `<username>`:
+
+      ```bash
+      git clone https://gitlab.doc.ic.ac.uk/lab2627_autumn/<exercise>_<username>.git
+      ```
+
+      Open the project in IntelliJ IDEA, as in Week 1. Read every provided file before writing anything:
+      the skeleton fixes the class names, the function signatures and the `toString` formats that the
+      tests expect, and those details have changed between years.
+  - id: build-script
+    title: Build script and LabTS
+    source: spec
+    md: |
+      Week 1's repository came with a `build.sh` to run before pushing, which compiled the code, ran the
+      tests and checked style. If this week's repository has one too, use it the same way:
+
+      ```bash
+      ./build.sh
+      ```
+
+      Submission is through LabTS, as for previous exercises. LabTS tests what you have pushed to GitLab,
+      not what is on your laptop.
+  - id: grading
+    title: How lab exercises are graded
+    source: spec
+    md: |
+      Week 1's specification gave the general scheme for laboratory exercises, and previous years' Pawn
+      Race used the same one. Check the 2026 specification for any change.
+
+      | Grade | Description |
+      | --- | --- |
+      | F – E | Very little to no attempt made. Submissions that fail to compile cannot score above an E. |
+      | D – C | Implementations of most functions attempted; solutions may not be correct, or may not have a good style. |
+      | B | Implementations of all functions attempted, and solutions are mostly correct. Code style is generally good. |
+      | A | There are no obvious deficiencies in the solution or the student's coding style. In addition, there is evidence of productive testing. |
+      | A* | As for an A, plus additional work beyond the basic spec, e.g. considering (and clearly commenting) interesting variations or extensions to the given functions, e.g. based on the student's own research. |
+
+      Three things follow directly from the table:
+
+      - **It must compile.** A submission that does not compile cannot score above an E.
+      - **An A needs evidence of productive testing.** This week there is a lot to test: parsing, move
+        generation at the edges of the board, undo, the end of the game.
+      - **An A\* needs extra work, clearly commented.** In previous years the natural place was the
+        player: a strategy better than random, explained in comments.
+  - id: keep-compiling
+    title: Keep it compiling
+    source: advice
+    md: |
+      The compile rule matters more this week, because the classes depend on each other: a half-finished
+      `Board` stops `Game`, `Player` and every test from compiling.
+
+      - Leave `TODO()` in any function you have not written yet. It compiles; a half-written expression
+        does not.
+      - Write a function's signature with a `TODO()` body before uncommenting a test that calls it.
+      - If you are stuck near the deadline, get back to a compiling state, run the tests, and push that.
+  - id: order-of-work
+    title: A sensible order of work
+    source: advice
+    md: |
+      Build from the bottom up, so that each layer is tested before the next one uses it:
+
+      1. **The model.** The colour enum and its `opposite()`, positions and their conversion from and to
+         strings such as "e4", the move type and the move class with its `toString`. These are small and
+         everything else uses them.
+      2. **The board.** Setting it up from the gaps, looking up a square, moving a piece, and `toString`.
+         Get the drawing exactly right early: it is the easiest thing to test and the best way to see
+         what your code is doing.
+      3. **Moves.** Generating the legal moves for one side, then applying and undoing them, with a
+         history. Test the edges: the side files, the first move, captures, the special cases.
+      4. **The game.** Whose turn it is, parsing a typed move, and detecting the end.
+      5. **The player.** Random first, then anything cleverer.
+      6. **`main`.** Whatever the specification asks for to play through standard input and output.
+  - id: test-as-you-go
+    title: Test as you go
+    source: advice
+    md: |
+      Write a test each time you finish a function, not at the end. Set up a small position, call the
+      function, and compare with what you worked out by hand. Two kinds of test pay for themselves:
+
+      - **Apply then undo.** After applying a move and undoing it, the board's `toString`, the side to
+        move and the history should all be exactly as before. One such test catches a whole class of bugs.
+      - **The board as a picture.** Compare `toString()` with a multi-line string written out in the test
+        (use `trimIndent()`), so that a failure shows you the whole board.
+
+      See [Classes in depth](#/week/week2/lesson/classes-deeper) for overriding `toString`.
+  - id: seed-randomness
+    title: Seed your randomness
+    source: advice
+    md: |
+      A random player that chooses differently on every run makes a bug impossible to reproduce. Give the
+      player a `kotlin.random.Random` made from a fixed seed in tests, so that the same seed gives the same
+      game every time. Use an unseeded one, if you want, only when actually playing.
+  - id: play-yourself
+    title: Play against yourself
+    source: advice
+    md: |
+      Once moves can be applied, write a few lines that let two players (or you and a random player) play a
+      whole game, printing the board after every move. Watching a game is the quickest way to find moves
+      that should be legal and are not, or the reverse. Do this before trying to make the player clever.
+  - id: commit-before-ai
+    title: Commit a working version before trying AI
+    source: advice
+    md: |
+      Before you start on a smarter player, make sure everything the specification requires works, its
+      tests pass, and that version is committed and pushed. A clever player is A\* material; a working game
+      is what the grade bands up to A are about.
+
+      ```bash
+      git add -A
+      git commit -m "Complete game with random player; all tests pass"
+      git push
+      ```
+
+      Then work on the strategy in small, committed steps, so that you can always return to a version that
+      compiles.
+  - id: time-box-ai
+    title: Time-box the AI
+    source: advice
+    md: |
+      Player strategies are a bottomless pit. Decide in advance how long you will spend (an evening, say),
+      start with simple rules ("win if you can, otherwise don't lose a piece for nothing"), and stop when the
+      time is up. Comment what the strategy does and why: for an A\*, the specification asks for extra work
+      that is clearly commented, and a reader cannot give credit for an idea they cannot see.
+  - id: style
+    title: Style
+    source: advice
+    md: |
+      Week 1's [style advice](#/week/week1/technique) still applies. Two points matter more for classes:
+
+      - Make properties `val` unless they really change, and keep mutable state `private` with a small
+        set of functions that change it.
+      - Name things after the game (`isOnBoard`, `opponent`, `lastMove`) rather than after the data
+        structure (`arr`, `list2`).

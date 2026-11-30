@@ -1,0 +1,139 @@
+title: Characters and coordinates
+summary: "`Char` arithmetic, `code` and `digitToInt()`; turning a square name such as \"c5\" into 0-based indices and back; ranges with `until`, `downTo` and `step`."
+blocks:
+  - prose: |
+      Board games name squares with a letter for the column and a number for the row, while arrays count
+      from 0. Converting between the two is a small piece of `Char` arithmetic, and it is worth getting
+      exactly right, because every other function depends on it.
+
+      A `Char` is not a number in Kotlin, but a few operations treat it like one:
+
+      - `Char - Char` is an `Int`: the distance between them. `'c' - 'a'` is 2.
+      - `Char + Int` is a `Char`: the character that many places further on. `'a' + 3` is `'d'`.
+      - `c.code` is the character's Unicode number, and `Char(n)` goes back the other way.
+      - `'7'.digitToInt()` is the *number* 7. Be careful: `'7'.code` is 55, the code of the character.
+      - Characters form ranges: `'0'..'9'`, `'a'..'h'`.
+  - example:
+      title: Characters as positions
+      code: |
+        fun main() {
+            val c = 'c'
+            println(c - 'a')              // Char - Char is an Int
+            println('a' + 3)              // Char + Int is a Char
+            println(c.code)
+            println(Char('a'.code + 25))
+            println('7'.digitToInt())
+            println('7'.code)             // not 7!
+            println('5' in '0'..'9')
+            println(('a'..'e').joinToString(""))
+        }
+  - prose: |
+      ## Parsing a square name
+
+      Here is the conversion for a Battleships-style board of 10×10, with columns `a` to `j` and rows
+      `1` to `10`. Two things make it robust. It returns `null`, not a wrong answer, for anything that is
+      not a square on the board. And it checks the *result* against the board's size using ranges, rather
+      than listing the valid letters and digits by hand.
+
+      Because a row here can have two digits, the row part is read with `toIntOrNull()`; on an 8×8 board,
+      `s[1].digitToInt()` would do.
+  - example:
+      title: From "j10" to indices, and back
+      code: |
+        data class Cell(val col: Int, val row: Int)   // both 0-based
+
+        const val SIZE = 10
+
+        fun parseCell(s: String): Cell? {
+            if (s.length !in 2..3) return null
+            val col = s[0] - 'a'
+            val row = s.substring(1).toIntOrNull()?.minus(1) ?: return null
+            if (col !in 0 until SIZE || row !in 0 until SIZE) return null
+            return Cell(col, row)
+        }
+
+        fun nameOf(cell: Cell): String = "${'a' + cell.col}${cell.row + 1}"
+
+        fun main() {
+            println(parseCell("a1"))
+            println(parseCell("j10"))
+            println(parseCell("k3"))     // column off the board
+            println(parseCell("b0"))     // row off the board
+            println(parseCell("c"))      // too short
+            println(nameOf(Cell(4, 6)))
+            println(parseCell("e7")?.let(::nameOf))
+        }
+  - note:
+      title: Rows on a board are often drawn upside down
+      md: |
+        On a chessboard-style board, row 1 is at the *bottom* when the board is drawn, but the first line
+        you print is at the top. Whether index 0 of your array means row 1 or the top row is a choice; make
+        it once, write it in a comment, and convert in one function only. Mixing the two conventions is the
+        classic bug in board games. In the real exercise, check what the skeleton's types assume.
+  - prose: |
+      ## Ranges that count the way you need
+
+      `0..7` includes both ends. `0 until 8` stops *before* 8, which is exactly the valid indices of an
+      array of size 8. `8 downTo 1` counts backwards, which is how you print rows from the top of the
+      board down. `step 2` skips. All of them work with `in` for a bounds check and with `for` for a loop.
+  - example:
+      title: until, downTo and step
+      code: |
+        fun main() {
+            println((0 until 3).joinToString(" "))
+            println((8 downTo 1).joinToString(" "))
+            println(('a'..'h' step 2).joinToString(" "))
+            println(5 in 0..7)
+            println(8 in 0 until 8)
+            println((0..7).reversed().first())
+        }
+  - haskell: |
+      `Data.Char` gave you `ord` and `chr`; Kotlin has `c.code` and `Char(n)`. `digitToInt` even has the
+      same name. Ranges are close to list ranges:
+
+      | Haskell | Kotlin |
+      | --- | --- |
+      | `ord 'c' - ord 'a'` | `'c' - 'a'` |
+      | `chr (ord 'a' + 3)` | `'a' + 3` |
+      | `['a'..'h']` | `'a'..'h'` |
+      | `[0..7]` | `0..7` or `0 until 8` |
+      | `[8,7..1]` | `8 downTo 1` |
+      | `elem x [0..7]` | `x in 0..7` |
+  - check:
+      id: chars-and-coordinates-c1
+      type: predict
+      title: Taking "f3" apart
+      prompt: "What does this print?"
+      code: |
+        fun main() {
+            val s = "f3"
+            val col = s[0] - 'a'
+            val row = s[1].digitToInt() - 1
+            println("$col,$row")
+            println('a' + col + 1)
+            println(s[1].code - '0'.code)
+            println(row in 0 until 2)
+        }
+      expected: |
+        5,2
+        g
+        3
+        false
+      explanation: "`'f' - 'a'` is 5, and the row digit 3 becomes index 2. `'a' + 5 + 1` is the character six places after `a`, which is `g`. Subtracting the code of `'0'` from a digit's code gives its value, 3 (the same as `digitToInt()`). `0 until 2` is 0 and 1 only, so 2 is not in it."
+  - check:
+      id: chars-and-coordinates-c2
+      type: fill
+      title: Column index to letter
+      prompt: "Fill the blank so that column 0 is `a` and column 7 is `h`."
+      code: |
+        fun columnLetter(i: Int): Char = ____
+
+        fun main() {
+            println(columnLetter(0))
+            println(columnLetter(7))
+        }
+      accepted: ["'a' + i", "Char('a'.code + i)", "('a' + i)"]
+      expectedOutput: |
+        a
+        h
+      explanation: "Adding an `Int` to a `Char` moves that many characters along: `'a' + i`. Note that `i + 'a'` does not compile; the `Char` has to come first."

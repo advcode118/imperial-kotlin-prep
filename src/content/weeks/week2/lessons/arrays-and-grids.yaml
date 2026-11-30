@@ -1,0 +1,152 @@
+title: Arrays and grids
+summary: "`Array`, `arrayOfNulls` and `Array(n) { … }`; a grid as `Array<Array<T?>>`; indexing, walking and copying it; and when an array beats a list."
+blocks:
+  - prose: |
+      A board is a fixed-size grid whose squares change as the game is played. Kotlin's `Array` is made
+      for exactly that: its size is fixed when it is created, and any element can be replaced in place
+      with `a[i] = x`.
+
+      There are three common ways to make one:
+
+      - `Array(n) { i -> ... }` computes each element from its index.
+      - `arrayOfNulls<T>(n)` gives `n` empty slots, of type `Array<T?>`.
+      - `arrayOf(a, b, c)` lists the elements.
+
+      Two things catch people out. Printing an array with `println(a)` shows something like
+      `[Ljava.lang.Integer;@1b6d3586`, not its contents: use `a.contentToString()` or `joinToString()`.
+      And `==` on arrays compares identity, not contents: use `contentEquals`.
+  - example:
+      title: One-dimensional arrays
+      code: |
+        fun main() {
+            val squares = Array(5) { i -> i * i }
+            println(squares.joinToString())
+            squares[2] = 100
+            println(squares[2])
+            println(squares.size)
+            println(squares.indices)
+
+            val slots = arrayOfNulls<String>(3)
+            slots[1] = "Ada"
+            println(slots.joinToString())
+
+            println(squares.contentToString())
+            println(squares == arrayOf(0, 1, 100, 9, 16))
+            println(squares.contentEquals(arrayOf(0, 1, 100, 9, 16)))
+        }
+  - prose: |
+      ## A grid is an array of rows
+
+      A two-dimensional grid is an array whose elements are arrays: `Array<Array<T?>>`. The outer array
+      holds the rows, so `grid[r]` is a row and `grid[r][c]` is one square. Using a nullable element type
+      means an empty square is simply `null`.
+
+      To create one, build each row inside the outer `Array(...)`'s lambda, so that every row is a new
+      array. `forEachIndexed` walks a row and gives you the index along with the element.
+
+      Here is a car park with three levels of four bays, where a bay holds a car's letter or nothing.
+  - example:
+      title: A car park as a grid
+      code: |
+        const val LEVELS = 3
+        const val BAYS = 4
+
+        fun render(grid: Array<Array<Char?>>): String =
+            grid.joinToString("\n") { row -> row.joinToString(" ") { (it ?: '.').toString() } }
+
+        fun main() {
+            val grid: Array<Array<Char?>> = Array(LEVELS) { arrayOfNulls<Char>(BAYS) }
+            grid[0][1] = 'A'
+            grid[2][3] = 'B'
+            println(render(grid))
+            println(grid[2][3])
+            println(grid[1][1])
+
+            var parked = 0
+            grid.forEachIndexed { level, row ->
+                row.forEachIndexed { bay, car ->
+                    if (car != null) {
+                        println("$car on level $level, bay $bay")
+                        parked++
+                    }
+                }
+            }
+            println("$parked parked")
+        }
+  - prose: |
+      ## Copying, and the aliasing trap
+
+      `val alias = grid` does not copy anything: both names refer to the same grid. `grid.copyOf()` copies
+      the *outer* array only, so the copy's rows are still the original's rows: changing a square through
+      one shows up in the other. For an independent copy, copy every row too.
+  - example:
+      title: Alias, shallow copy, deep copy
+      code: |
+        fun main() {
+            val grid = Array(2) { Array(2) { 0 } }
+            val alias = grid
+            val shallow = grid.copyOf()
+            val deep = Array(grid.size) { r -> grid[r].copyOf() }
+
+            grid[0][0] = 9
+            println(alias[0][0])
+            println(shallow[0][0])
+            println(deep[0][0])
+        }
+  - prose: |
+      ## Array, List or MutableList?
+
+      - A `List` is read-only. A grid stored as `List<List<T>>` has to be rebuilt to change one square,
+        which is natural in Haskell and clumsy here.
+      - A `MutableList` can change *and* grow or shrink. That suits a history of moves, which gets longer
+        and shorter, better than a board, whose size never changes.
+      - An `Array` has a fixed size and changeable elements, which is exactly a board.
+
+      Keep the grid `private` inside the class that owns it and offer functions such as "what is on this
+      square" and "move from here to there". Then no other code can put the board into an impossible state,
+      and you can change how it is stored without changing its users.
+  - haskell: |
+      In Haskell a grid is often `[[Maybe a]]`, and "changing" a square builds a new grid that shares the
+      unchanged rows. In Kotlin, `Array<Array<T?>>` is changed in place: the old state is gone unless you
+      copied it first, which is why games keep a history of moves and an *undo*, rather than old boards.
+
+      | Haskell | Kotlin |
+      | --- | --- |
+      | `[[Maybe a]]` | `Array<Array<T?>>` |
+      | `grid !! r !! c` | `grid[r][c]` |
+      | `replicate 3 (replicate 4 Nothing)` | `Array(3) { arrayOfNulls<T>(4) }` |
+      | building a new grid with one square changed | `grid[r][c] = x` |
+      | `zip [0..] row` | `row.forEachIndexed { i, x -> ... }` or `row.withIndex()` |
+  - check:
+      id: arrays-and-grids-c1
+      type: predict
+      title: Indexing and a shallow copy
+      prompt: "`copyOf()` on a grid."
+      code: |
+        fun main() {
+            val g = Array(3) { r -> Array(3) { c -> r * 3 + c } }
+            println(g[1][2])
+            println(g[2].sum())
+            println(g.map { it[0] })
+            val copy = g.copyOf()
+            copy[0][0] = -1
+            println(g[0][0])
+        }
+      expected: |
+        5
+        21
+        [0, 3, 6]
+        -1
+      explanation: "Square `[1][2]` holds 1 × 3 + 2 = 5. Row 2 is 6, 7, 8, summing to 21. `map` over the rows collects the first square of each, as a `List`. `copyOf()` copies only the outer array, so `copy[0]` *is* `g[0]`, and the change shows through."
+  - check:
+      id: arrays-and-grids-c2
+      type: mc
+      title: Making an empty 8×8 grid
+      prompt: "Which gives an `Array<Array<Char?>>` of 8 **independent** rows, each of 8 empty squares?"
+      options:
+        - "`Array(8) { arrayOfNulls<Char>(8) }`"
+        - "`arrayOfNulls<Array<Char?>>(8)`"
+        - "`Array(8) { row }`, where `val row = arrayOfNulls<Char>(8)`"
+        - "`List(8) { MutableList<Char?>(8) { null } }`"
+      answer: 0
+      explanation: "The lambda runs once per row, so each row is a new array. `arrayOfNulls<Array<Char?>>(8)` has null *rows*, and its type is `Array<Array<Char?>?>`. Reusing one `row` makes all eight rows the same array, so placing a piece in one row places it in all of them. The last is a list of lists, not an array."

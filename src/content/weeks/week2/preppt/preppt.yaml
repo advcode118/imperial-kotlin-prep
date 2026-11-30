@@ -1,0 +1,26 @@
+# PLACEHOLDER so that the week loads (load.ts requires this file). The pre-PPT run replaces this file and
+# everything in preppt/files/ with the Connect Four exercise (parts p1-model ... p6-loop).
+id: four-in-a-row
+title: Four in a Row
+subtitle: "A practice exercise with the same shape as this week's lab, in a different setting. Coming soon."
+durationMinutes: 120
+
+preamble:
+  - title: Coming soon
+    md: |
+      The practice exercise for this week is still being written.
+parts: []
+closing: []
+
+given: { path: src/main/kotlin/Disc.kt, source: Disc.kt }
+starter: { path: src/main/kotlin/FourInARow.kt, source: FourInARow.starter.kt }
+solution: FourInARow.solution.kt
+
+testFile:
+  path: src/test/kotlin/FourInARowTest.kt
+  className: FourInARowTest
+  header: |
+    import kotlin.test.Test
+    import kotlin.test.assertEquals
+
+tests: []

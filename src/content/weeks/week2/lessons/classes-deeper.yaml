@@ -1,0 +1,178 @@
+title: Classes in depth
+summary: "Constructor parameters and properties, `init` with `require`, custom getters, `private` state, overriding `toString`, and when to use a data class."
+blocks:
+  - prose: |
+      Last week you only read the classes you were given. This week you write classes that hold the state
+      of a game and protect it, so a few more parts of a class come into play.
+
+      - A constructor parameter marked `val` or `var` becomes a property. One without is a plain
+        parameter: usable while the object is being built, then gone.
+      - An `init` block runs when the object is created. It is the place to check that the arguments make
+        sense, with `require(condition) { "message" }`, which throws `IllegalArgumentException` if the
+        condition is false.
+      - A property can have a **custom getter**, recomputed every time it is read, so it can never be out
+        of date.
+      - `private` hides a member from code outside the class. `private set` lets everyone read a property
+        but only the class change it.
+      - `override fun toString()` decides what `println` shows.
+  - example:
+      title: A counter that guards its own state
+      code: |
+        class Counter(val name: String, start: Int = 0) {
+            var count: Int = start
+                private set
+
+            init {
+                require(name.isNotBlank()) { "a counter needs a name" }
+                require(start >= 0) { "start must not be negative, was $start" }
+            }
+
+            val isZero: Boolean
+                get() = count == 0
+
+            fun increment() {
+                count++
+            }
+
+            override fun toString(): String = "$name: $count"
+        }
+
+        fun main() {
+            val c = Counter("visitors")
+            println(c.isZero)
+            c.increment()
+            c.increment()
+            println(c)
+            println(c.isZero)
+            // c.count = 10      would not compile: the setter is private
+        }
+  - prose: |
+      `start` has no `val`, so it is not a property: it is only used to initialise `count`. `isZero` has
+      no stored value at all; reading it runs the getter. And because `count` can only be changed by
+      `increment()`, there is no way for outside code to make it negative.
+
+      ## When the arguments are wrong
+
+      `require` is for checking **arguments**: the caller passed something that makes no sense. Its
+      partner `check(condition) { "message" }` is for checking **state**: the object itself is in a
+      situation where the call is not allowed, such as moving after the game has ended. It throws
+      `IllegalStateException`. Both fail loudly at the moment of the mistake, which is much easier to
+      debug than a wrong answer three moves later.
+  - example:
+      title: An invariant checked at construction
+      expect: fails
+      code: |
+        class Seat(val row: Int, val number: Int) {
+            init {
+                require(row in 1..20) { "row must be 1..20, was $row" }
+                require(number in 1..30) { "seat must be 1..30, was $number" }
+            }
+        }
+
+        fun main() {
+            println(Seat(3, 14).row)
+            Seat(25, 1)   // throws IllegalArgumentException: row must be 1..20, was 25
+            println("never printed")
+        }
+  - prose: |
+      ## Class or data class?
+
+      A `data class` compares by value: two objects with equal properties are `==`, and it gets
+      `toString`, `copy`, `hashCode` and destructuring for free. Equal `hashCode`s are what let a value be
+      found in a `Set` or used as a `Map` key.
+
+      A plain class compares by identity: two objects are `==` only if they are the same object.
+
+      A useful rule: **things that are values** (a square on a board, a move, a seat) are data classes,
+      usually with only `val` properties. **Things that have state that changes over time** (a board, a
+      game, a booking system) are plain classes, with their mutable parts private. Two games that happen
+      to be in the same position are still two games.
+  - example:
+      title: A value type and a stateful class together
+      code: |
+        data class Seat(val row: Int, val number: Int)
+
+        class Booking(val venue: String) {
+            private val taken = mutableSetOf<Seat>()
+
+            fun book(seat: Seat): Boolean = taken.add(seat)
+
+            fun isTaken(seat: Seat): Boolean = seat in taken
+
+            val count: Int
+                get() = taken.size
+        }
+
+        fun main() {
+            val b = Booking("Great Hall")
+            println(b.book(Seat(1, 4)))
+            println(b.book(Seat(1, 4)))
+            println(b.isTaken(Seat(1, 4)))
+
+            val (row, number) = Seat(2, 9)
+            println("row $row, seat $number")
+            println(Seat(1, 4).copy(number = 5))
+
+            println(b.count)
+            println(Booking("Great Hall") == Booking("Great Hall"))
+        }
+  - prose: |
+      `Seat(1, 4)` built twice is still the same seat, so the second `book` finds it already taken and
+      returns `false`. That only works because `Seat` is a data class: with a plain class each `Seat(1, 4)`
+      would be a different object and the set would happily hold both.
+  - haskell: |
+      Haskell has no mutable objects, so a "class with state" has no direct equivalent; the closest is a
+      record you rebuild with each change, or the `State` monad. The other parts map across neatly:
+
+      | Haskell | Kotlin |
+      | --- | --- |
+      | a record with field accessors | a class with `val` properties |
+      | a smart constructor that rejects bad input | `init { require(...) }` |
+      | `deriving (Eq, Show)` | `data class` |
+      | a hand-written `instance Show T` | `override fun toString()` |
+      | not exporting a constructor or field | `private` |
+  - check:
+      id: classes-deeper-c1
+      type: predict
+      title: Stored or computed?
+      prompt: "`doubled` has a custom getter."
+      code: |
+        class Tally(start: Int) {
+            var total = start
+                private set
+
+            val doubled: Int
+                get() = total * 2
+
+            fun add(n: Int) {
+                total += n
+            }
+
+            override fun toString() = "Tally($total)"
+        }
+
+        fun main() {
+            val t = Tally(3)
+            val d = t.doubled
+            t.add(4)
+            println(d)
+            println(t.doubled)
+            println(t)
+        }
+      expected: |
+        6
+        14
+        Tally(7)
+      explanation: "`d` stored the value of `doubled` at the time it was read, 6. Reading `doubled` again runs the getter with the new total, 7, giving 14. `toString` is the overridden one."
+  - check:
+      id: classes-deeper-c2
+      type: mc
+      title: Which should be a data class?
+      prompt: "In a program for a car park, which of these is the best fit for a `data class`?"
+      options:
+        - "A bay, identified by its level and number, used as a key in a map of parked cars"
+        - "The car park itself, whose parked cars change through the day"
+        - "A barrier that counts the cars that have gone through it"
+        - "A log that records every arrival and departure as it happens"
+      answer: 0
+      explanation: "A bay is a value: two bays with the same level and number are the same bay, and using it as a map key needs value equality and `hashCode`, which a data class provides. The other three have state that changes over time, so they are plain classes with their mutable parts kept private."
