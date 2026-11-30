@@ -3,6 +3,14 @@ import { weeks } from './weeks'
 
 export { weeks }
 
+export const liveWeeks = (): Week[] => weeks.filter((w) => w.content)
+
+/** The week to feature: the first live week whose deadline is still ahead, or the latest live week. */
+export function currentWeek(now: number = Date.now()): Week {
+  const live = liveWeeks()
+  return live.find((w) => w.dueAt && new Date(w.dueAt).getTime() > now) ?? live[live.length - 1]
+}
+
 export const getWeek = (id: string | undefined): Week | undefined => weeks.find((w) => w.id === id)
 
 export const lessonsOf = (w: Week): Lesson[] => w.content?.groups.flatMap((g) => g.lessons) ?? []

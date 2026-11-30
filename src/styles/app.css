@@ -839,6 +839,15 @@ input[type='radio'] {
   margin: 0;
   font-size: var(--t-xl);
 }
+.card-compact .card-head {
+  margin-bottom: 0.3rem;
+}
+.card-compact .card-head h2 {
+  font-size: var(--t-lg, 1.15rem);
+}
+.nav-weeks {
+  margin-top: 1rem;
+}
 .prog-cols {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
@@ -1488,4 +1497,12 @@ body.dragging {
   flex-wrap: wrap;
   overflow: visible;
   row-gap: 0;
+}
+.nav-weeks h2 {
+  font: inherit;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+.card-week + .card-week {
+  margin-top: 1rem;
 }

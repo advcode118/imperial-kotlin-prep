@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { LastPlace } from '../components/Layout'
-import { drillsAt, paths, weeks } from '../content'
+import { currentWeek, drillsAt, lessonsOf, liveWeeks, paths, weeks } from '../content'
 import { LEVELS, type Week } from '../content/schema'
 import { recommend, stopLabel } from '../lib/nav'
 import { usePersistent, useProgress } from '../lib/store'
 
-function Countdown({ week }: { week: Week }) {
+function useNow() {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const h = setInterval(() => setNow(Date.now()), 30_000)
     return () => clearInterval(h)
   }, [])
+  return now
+}
+
+function Countdown({ week, now }: { week: Week; now: number }) {
   if (!week.dueAt) return null
   const ms = new Date(week.dueAt).getTime() - now
   const mins = Math.floor(ms / 60_000)
@@ -46,21 +50,38 @@ function Row({ to, label, done, total, unit }: { to: string; label: string; done
   )
 }
 
-function WeekCard({ week }: { week: Week }) {
+/** Progress for one week. Past weeks are `compact`: one line of totals instead of a row per section. */
+function WeekCard({ week, compact }: { week: Week; compact?: boolean }) {
   const { progress } = useProgress()
   const c = week.content!
   const w = week.id
   const partsDone = c.prePpt.parts.filter((p) => progress.parts[p.id]).length
+  const head = (
+    <div className="card-head">
+      <h2 id={`${w}-title`}>
+        <Link to={paths.week(w)}>
+          Week {week.number}: {week.exercise}
+        </Link>
+      </h2>
+      <span className="card-sub">{compact ? `Was due ${week.due}` : week.topics}</span>
+    </div>
+  )
+  if (compact) {
+    const lessons = lessonsOf(week)
+    return (
+      <section className="card card-week card-compact" aria-labelledby={`${w}-title`}>
+        {head}
+        <p className="card-sub">
+          {lessons.filter((l) => progress.read[l.id]).length} of {lessons.length} lessons read ·{' '}
+          {c.drills.filter((d) => progress.questions[d.id] === 'passed').length} of {c.drills.length} drills answered
+          correctly · {partsDone} of {c.prePpt.parts.length} pre-PPT parts passing
+        </p>
+      </section>
+    )
+  }
   return (
-    <section className="card card-week" aria-labelledby="week-title">
-      <div className="card-head">
-        <h2 id="week-title">
-          <Link to={paths.week(w)}>
-            Week {week.number}: {week.exercise}
-          </Link>
-        </h2>
-        <span className="card-sub">{week.topics}</span>
-      </div>
+    <section className="card card-week" aria-labelledby={`${w}-title`}>
+      {head}
       <div className="prog-cols">
         <div>
           <h3 className="card-label">Lessons read</h3>
@@ -107,9 +128,15 @@ function WeekCard({ week }: { week: Week }) {
 export function HomePage() {
   const { progress } = useProgress()
   const [last] = usePersistent<LastPlace | null>('last', null)
-  const week = weeks.find((w) => w.content)!
+  const now = useNow()
+  const week = currentWeek(now)
+  const others = liveWeeks().filter((w) => w !== week).reverse()
   const rec = recommend(week, progress)
-  const started = !!last || Object.keys(progress.read).length + Object.keys(progress.questions).length > 0
+  // "Started" is about the featured week, so a new week opens on its overview.
+  const started =
+    !!last?.path.startsWith(paths.week(week.id)) ||
+    lessonsOf(week).some((l) => progress.read[l.id]) ||
+    week.content!.drills.some((d) => progress.questions[d.id])
   const later = weeks.filter((w) => !w.content)
   return (
     <article className="page page-dash">
@@ -147,10 +174,13 @@ export function HomePage() {
             <p className="card-sub">{started ? `${rec.why} · ${rec.stop.section}` : 'What the exercise is and what it needs'}</p>
           </section>
         )}
-        <Countdown week={week} />
+        <Countdown week={week} now={now} />
       </div>
 
       <WeekCard week={week} />
+      {others.map((w) => (
+        <WeekCard key={w.id} week={w} compact />
+      ))}
 
       <section aria-labelledby="roadmap-title">
         <h2 id="roadmap-title">Later in the course</h2>

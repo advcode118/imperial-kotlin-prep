@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { drillsAt, getWeek, paths, weeks } from '../content'
+import { currentWeek, drillsAt, getWeek, liveWeeks, paths } from '../content'
 import { LEVELS, type Week } from '../content/schema'
 import { neighbours, stopLabel } from '../lib/nav'
 import { peek, poke, resetAll, usePersistent, useProgress } from '../lib/store'
@@ -194,7 +194,7 @@ export function Layout() {
   const [dialog, setDialog] = useState<'jump' | 'help' | null>(null)
   const [theme, toggleTheme] = useTheme()
   const { markRead } = useProgress()
-  const week = getWeek(weekId) ?? weeks.find((w) => w.content)!
+  const week = getWeek(weekId) ?? currentWeek()
   const { pathname, search } = location
   const { here } = neighbours(week, pathname, search)
   const focus = focusPref && here?.kind === 'preppt'
@@ -357,6 +357,24 @@ export function Layout() {
             </li>
           </ul>
           {week.content && <WeekNav week={week} />}
+          {liveWeeks().length > 1 && (
+            <section className="nav-group nav-weeks" aria-labelledby="nav-weeks-title">
+              <h2 className="nav-week" id="nav-weeks-title">
+                Other weeks
+              </h2>
+              <ul className="nav-list">
+                {liveWeeks()
+                  .filter((w) => w.id !== week.id)
+                  .map((w) => (
+                    <li key={w.id}>
+                      <NavLink end to={paths.week(w.id)}>
+                        Week {w.number} · {w.exercise}
+                      </NavLink>
+                    </li>
+                  ))}
+              </ul>
+            </section>
+          )}
           <div className="nav-foot">
             <p>Progress is kept in this browser only.</p>
             <button

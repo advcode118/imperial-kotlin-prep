@@ -37,6 +37,15 @@ for (const scheme of ['light', 'dark'] as const) {
       })
     }
 
+    for (const [name, at] of [['an earlier week current', '2026-11-23T13:00:00Z'], ['the latest week current', '2026-11-30T10:00:00Z']])
+      test(`home with ${name}`, async ({ page }) => {
+        await page.clock.setFixedTime(new Date(at))
+        await page.goto('#/')
+        await page.waitForLoadState('networkidle')
+        await expect(page.locator('.card-week').first()).toBeVisible()
+        await check(page)
+      })
+
     test('drill with test results showing', async ({ page }) => {
       await mockCompiler(page, MIXED_RESULT)
       await page.goto(DRILL)

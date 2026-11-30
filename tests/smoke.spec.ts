@@ -60,6 +60,7 @@ test.describe('wayfinding', () => {
   })
 
   test('jump palette (/) and help sheet (?)', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-23T13:00:00Z'))
     await page.goto('#/')
     await page.keyboard.press('/')
     const palette = page.getByRole('dialog', { name: 'Jump to a page' })
@@ -76,6 +77,7 @@ test.describe('wayfinding', () => {
   })
 
   test('the sidebar collapses, and its groups fold', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-23T13:00:00Z'))
     await page.goto('#/')
     const sidebar = page.locator('#sidebar')
     await page.getByRole('button', { name: 'PPT skills' }).click()
@@ -286,5 +288,45 @@ test.describe('theme and dashboard', () => {
     for (const row of ['Foundations', 'PPT skills', 'Warm-up', 'Standard', 'Stretch', 'PPT-strength', 'Parts with all tests passing'])
       await expect(week.getByRole('link', { name: row, exact: true })).toBeVisible()
     await expect(week).toContainText('0 of 13')
+  })
+  test('home and its sidebar feature the first live week still to come', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-30T10:00:00Z'))
+    await page.goto('#/')
+    await expect(page.getByRole('region', { name: 'Pawn Race is due' })).toContainText('in 4 days 9 hours')
+    await expect(page.getByRole('region', { name: 'Start here' }).getByRole('link')).toHaveAttribute('href', '#/week/week2')
+    await expect(page.getByRole('region', { name: 'Start here' })).toContainText('Week 2 overview')
+    // Every live week has a card, the current one first and in full; none is left in the roadmap.
+    const cards = page.locator('.card-week h2')
+    await expect(cards).toHaveText(['Week 2: Pawn Race', 'Week 1: Kotlin Web Server'])
+    await expect(page.getByRole('region', { name: /^Week 2/ }).getByRole('link', { name: 'Warm-up', exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: /^Week 1/ })).toContainText('0 of 18 lessons read')
+    const later = page.getByRole('region', { name: 'Later in the course' })
+    await expect(later).toContainText('Search Engine')
+    await expect(later).not.toContainText('Pawn Race')
+    const sidebar = page.locator('#sidebar')
+    await expect(sidebar.locator('p.nav-week')).toHaveText('Week 2 · Pawn Race')
+    await expect(sidebar.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '#/week/week2')
+    // The week switcher leads to the other week, where the sidebar and breadcrumb follow the route.
+    await sidebar.getByRole('link', { name: 'Week 1 · Kotlin Web Server' }).click()
+    await expect(sidebar.locator('p.nav-week')).toHaveText('Week 1 · Kotlin Web Server')
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Week 1')
+    await expect(sidebar.getByRole('link', { name: 'Week 2 · Pawn Race' })).toBeVisible()
+  })
+
+  test('progress in an earlier week does not hide the start of the current one', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-30T10:00:00Z'))
+    await page.goto('#/week/week1/lesson/strings')
+    await expect(page.locator('h1')).toBeVisible()
+    await page.goto('#/')
+    await expect(page.getByRole('region', { name: 'Continue where you left off' })).toContainText('Strings')
+    await expect(page.getByRole('region', { name: 'Start here' })).toContainText('Week 2 overview')
+  })
+
+  test('when every deadline has passed the latest live week is featured', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-20T10:00:00Z'))
+    await page.goto('#/')
+    await expect(page.getByRole('region', { name: 'Pawn Race is due' })).toContainText('Deadline passed')
+    await expect(page.locator('.card-week h2')).toHaveText(['Week 2: Pawn Race', 'Week 1: Kotlin Web Server'])
+    await expect(page.locator('#sidebar p.nav-week')).toHaveText('Week 2 · Pawn Race')
   })
 })
