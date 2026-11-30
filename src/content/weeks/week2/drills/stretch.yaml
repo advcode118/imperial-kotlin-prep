@@ -1,0 +1,295 @@
+- id: x2-class-vs-data
+  type: mc
+  title: Value or thing with state?
+  lesson: classes-deeper
+  prompt: "What do `m1 == m2` and `b1 == b2` give?"
+  code: |
+    class Board {
+        val cells = Array(9) { '.' }
+    }
+
+    data class Move(val cell: Int, val mark: Char)
+
+    val m1 = Move(4, 'X')
+    val m2 = Move(4, 'X')
+    val b1 = Board()
+    val b2 = Board()
+  options:
+    - "`true` and `true`"
+    - "`true` and `false`"
+    - "`false` and `false`"
+    - "`false` and `true`"
+  answer: 1
+  explanation: "A data class gets an `equals` that compares the constructor properties, so two equal moves are `==`. A plain class keeps identity equality: two boards are different objects even when their cells match. That fits: a move is a value, a board is a thing whose state changes. (A data class holding an `Array` would still compare that array by identity, another reason not to make the board a data class.)"
+
+- id: x2-grid-copy
+  type: predict
+  title: Shallow and deep copies of a grid
+  lesson: arrays-and-grids
+  prompt: "Two ways of copying a grid, then a change to each copy."
+  code: |
+    fun show(g: Array<Array<Char>>) = g.joinToString("/") { it.joinToString("") }
+
+    fun main() {
+        val grid = Array(2) { Array(2) { '.' } }
+        val shallow = grid.copyOf()
+        val deep = Array(grid.size) { grid[it].copyOf() }
+        shallow[0][0] = 'S'
+        deep[1][1] = 'D'
+        println(show(grid))
+        println(show(shallow))
+        println(show(deep))
+        println(grid[0] === shallow[0])
+    }
+  expected: |
+    S./..
+    S./..
+    ../.D
+    true
+  explanation: "`copyOf()` on the outer array copies the *references* to the rows, so `shallow` and `grid` share both rows and the `S` shows up in each. Copying every row as well gives an independent grid. This matters as soon as a player tries moves on a copy of the board."
+
+- id: x2-aliasing
+  type: fill
+  title: Handing out a snapshot
+  lesson: mutable-collections
+  prompt: "`moves()` currently hands out the game's own list. Fill the blank so it returns a snapshot instead, and the program prints `[a1, b2]` then `[a1]`."
+  code: |
+    class Game {
+        private val history = mutableListOf<String>()
+
+        fun play(move: String) {
+            history.add(move)
+        }
+
+        fun undo() {
+            history.removeLast()
+        }
+
+        fun moves(): List<String> = history____
+    }
+
+    fun main() {
+        val g = Game()
+        g.play("a1")
+        g.play("b2")
+        val before = g.moves()
+        g.undo()
+        println(before)
+        println(g.moves())
+    }
+  accepted: [".toList()", ".toMutableList()", ".map { it }"]
+  expectedOutput: "[a1, b2]\n[a1]"
+  explanation: "Returning `history` itself as a `List` only hides the mutating functions: it is still the same list, so `before` would change to `[a1]` after the undo. `toList()` copies the elements into a new list."
+
+- id: x2-knight-moves
+  type: write
+  title: Knight moves
+  lesson: skill-legal-moves
+  prompt: |
+    On an 8×8 board, squares are `Pair(col, row)` with both from 0 to 7. Write `knightMoves(col, row, blocked)`: every square a knight
+    on `(col, row)` can jump to, leaving out squares off the board and squares in `blocked`. Any order, no duplicates.
+  starter: |
+    fun knightMoves(col: Int, row: Int, blocked: Set<Pair<Int, Int>> = emptySet()): List<Pair<Int, Int>> = TODO()
+  solution: |
+    val jumps = listOf(1 to 2, 2 to 1, 2 to -1, 1 to -2, -1 to -2, -2 to -1, -2 to 1, -1 to 2)
+
+    fun knightMoves(col: Int, row: Int, blocked: Set<Pair<Int, Int>> = emptySet()): List<Pair<Int, Int>> =
+        jumps.map { (dc, dr) -> Pair(col + dc, row + dr) }
+            .filter { (c, r) -> c in 0..7 && r in 0..7 }
+            .filter { it !in blocked }
+  tests:
+    - { name: "corner has two moves", actual: "knightMoves(0, 0).toSet()", expected: "setOf(1 to 2, 2 to 1)" }
+    - { name: "centre has eight moves", actual: "knightMoves(3, 3).size", expected: "8" }
+    - { name: "edge square", actual: "knightMoves(0, 3).toSet()", expected: "setOf(1 to 5, 2 to 4, 2 to 2, 1 to 1)" }
+    - { name: "blocked squares are left out", actual: "knightMoves(0, 0, setOf(1 to 2))", expected: "listOf(2 to 1)" }
+    - { name: "no duplicates", actual: "knightMoves(4, 4).let { it.size == it.toSet().size }", expected: "true" }
+  explanation: "List the eight jumps once as data, then map and filter. Testing with `toSet()` means the tests do not depend on the order you listed the jumps in."
+
+- id: x2-regex-move
+  type: write
+  title: Parsing a move with a Regex
+  lesson: strings-building-parsing
+  prompt: |
+    Moves are typed `from-to`, like `b1-c3`, on a board with columns `a`–`h` and rows `1`–`8`. Write `parseStep(text)` using a
+    `Regex` and `matchEntire`, returning a `Step` with 0-based coordinates, or `null` for anything else.
+  starter: |
+    data class Step(val fromCol: Int, val fromRow: Int, val toCol: Int, val toRow: Int)
+
+    fun parseStep(text: String): Step? = TODO()
+  solution: |
+    data class Step(val fromCol: Int, val fromRow: Int, val toCol: Int, val toRow: Int)
+
+    private val pattern = Regex("([a-h])([1-8])-([a-h])([1-8])")
+
+    fun parseStep(text: String): Step? {
+        val match = pattern.matchEntire(text) ?: return null
+        val (fc, fr, tc, tr) = match.destructured
+        return Step(fc[0] - 'a', fr[0] - '1', tc[0] - 'a', tr[0] - '1')
+    }
+  tests:
+    - { name: "b1 to c3", actual: 'parseStep("b1-c3")', expected: "Step(1, 0, 2, 2)" }
+    - { name: "corner to corner", actual: 'parseStep("a8-h1")', expected: "Step(0, 7, 7, 0)" }
+    - { name: "missing dash", actual: 'parseStep("b1c3")', expected: "null" }
+    - { name: "row off the board", actual: 'parseStep("b9-c3")', expected: "null" }
+    - { name: "trailing text", actual: 'parseStep("b1-c3x")', expected: "null" }
+    - { name: "capital letters", actual: 'parseStep("B1-C3")', expected: "null" }
+  explanation: "`matchEntire` only succeeds if the whole string matches, so trailing text is rejected (`find` would accept it). The character classes do the range checking, and `destructured` names the four groups."
+
+- id: x2-greedy-player
+  type: write
+  title: A greedy player
+  lesson: skill-simple-ai
+  prompt: |
+    In *Strip*, two players take turns writing their mark in an empty cell (`.`) of a one-row board, stored as a `String`.
+    Three of your own marks next to each other wins. `wins` and `place` are given.
+    Write `greedyMove(board, me, them)`: the index of a cell that wins at once if there is one; otherwise one that stops the
+    opponent winning on their next move; otherwise the leftmost empty cell. When several cells qualify, take the leftmost.
+    There is always at least one empty cell.
+  starter: |
+    fun wins(board: String, mark: Char): Boolean = "$mark$mark$mark" in board
+
+    fun place(board: String, i: Int, mark: Char): String =
+        board.substring(0, i) + mark + board.substring(i + 1)
+
+    fun greedyMove(board: String, me: Char, them: Char): Int = TODO()
+  solution: |
+    fun wins(board: String, mark: Char): Boolean = "$mark$mark$mark" in board
+
+    fun place(board: String, i: Int, mark: Char): String =
+        board.substring(0, i) + mark + board.substring(i + 1)
+
+    fun greedyMove(board: String, me: Char, them: Char): Int {
+        val empty = board.indices.filter { board[it] == '.' }
+        return empty.firstOrNull { wins(place(board, it, me), me) }
+            ?: empty.firstOrNull { wins(place(board, it, them), them) }
+            ?: empty.first()
+    }
+  tests:
+    - { name: "win at once", actual: "greedyMove(\"XX..O\", 'X', 'O')", expected: "2" }
+    - { name: "win in the middle", actual: "greedyMove(\"X.X.O.\", 'X', 'O')", expected: "1" }
+    - { name: "block", actual: "greedyMove(\".OO..X\", 'X', 'O')", expected: "0" }
+    - { name: "winning beats blocking", actual: "greedyMove(\".OO.XX\", 'X', 'O')", expected: "3" }
+    - { name: "otherwise leftmost", actual: "greedyMove(\"X..O..\", 'X', 'O')", expected: "1" }
+  explanation: "Each rule is a `firstOrNull` over the empty cells, and `?:` falls through to the next rule. Trying a move on a copy (`place` returns a new string) is the simplest form of looking ahead."
+
+- id: x2-game-loop
+  type: write
+  title: A game loop you can test
+  lesson: io-and-main
+  prompt: |
+    *Race to 10*: players `A` and `B` take turns adding 1, 2 or 3 to a total that starts at 0; whoever brings it to 10 or more wins.
+    Write `playRace(lines)`, which treats each line as one turn's input and returns the transcript:
+
+    - a whole number 1–3 (spaces around it allowed): output `A adds 2: total 2` for the player to move, then the other player moves next;
+    - anything else: output `A: invalid input`, and the same player tries again;
+    - when the total reaches 10, output `A wins` and ignore any remaining lines;
+    - if the lines run out first, output `unfinished`.
+  starter: |
+    fun playRace(lines: List<String>): List<String> = TODO()
+  solution: |
+    fun playRace(lines: List<String>): List<String> {
+        val out = mutableListOf<String>()
+        var total = 0
+        var player = 'A'
+        for (line in lines) {
+            val n = line.trim().toIntOrNull()
+            if (n == null || n !in 1..3) {
+                out.add("$player: invalid input")
+                continue
+            }
+            total += n
+            out.add("$player adds $n: total $total")
+            if (total >= 10) {
+                out.add("$player wins")
+                return out
+            }
+            player = if (player == 'A') 'B' else 'A'
+        }
+        out.add("unfinished")
+        return out
+    }
+  tests:
+    - { name: "two turns then unfinished", actual: 'playRace(listOf("2", "3"))', expected: 'listOf("A adds 2: total 2", "B adds 3: total 5", "unfinished")' }
+    - { name: "invalid input keeps the turn", actual: 'playRace(listOf("5", "x", " 1 "))', expected: 'listOf("A: invalid input", "A: invalid input", "A adds 1: total 1", "unfinished")' }
+    - { name: "a win ends the game", actual: 'playRace(listOf("3", "3", "3", "1", "2"))', expected: 'listOf("A adds 3: total 3", "B adds 3: total 6", "A adds 3: total 9", "B adds 1: total 10", "B wins")' }
+    - { name: "no input at all", actual: "playRace(emptyList())", expected: 'listOf("unfinished")' }
+  explanation: "All the game logic takes a list and returns a list, so it can be tested without a keyboard. The real `main` is then one line: `playRace(generateSequence(::readlnOrNull).toList()).forEach(::println)` (or a loop that prints as it goes)."
+
+- id: x2-winner
+  type: write
+  title: Tic-tac-toe winner
+  lesson: skill-game-over
+  prompt: |
+    The board is three strings of three characters, `X`, `O` or `.` for empty, top row first. Write `winner(rows)`: the mark that
+    fills a row, a column or a diagonal, or `null` if there is none. You may assume at most one player has a line.
+  starter: |
+    fun winner(rows: List<String>): Char? = TODO()
+  solution: |
+    val lines: List<List<Pair<Int, Int>>> =
+        (0..2).map { r -> (0..2).map { c -> r to c } } +
+            (0..2).map { c -> (0..2).map { r -> r to c } } +
+            listOf((0..2).map { it to it }, (0..2).map { it to 2 - it })
+
+    fun winner(rows: List<String>): Char? =
+        lines.firstNotNullOfOrNull { line ->
+            val marks = line.map { (r, c) -> rows[r][c] }
+            marks[0].takeIf { it != '.' && marks.all { m -> m == it } }
+        }
+  tests:
+    - { name: "top row", actual: 'winner(listOf("XXX", "O.O", "..."))', expected: "'X'" }
+    - { name: "left column", actual: 'winner(listOf("OX.", "OX.", "O.X"))', expected: "'O'" }
+    - { name: "diagonal", actual: 'winner(listOf("X.O", ".XO", "..X"))', expected: "'X'" }
+    - { name: "anti-diagonal", actual: 'winner(listOf("X.O", "XO.", "O.."))', expected: "'O'" }
+    - { name: "no winner yet", actual: 'winner(listOf("XO.", "...", "..."))', expected: "null" }
+    - { name: "full board, draw", actual: 'winner(listOf("XOX", "XOO", "OXX"))', expected: "null" }
+  explanation: "List the eight lines once as data, then ask each one whether it is owned. Building the lines is the hard part; once they exist, the check is a one-liner, and the same idea works for longer lines on bigger boards."
+
+- id: x2-undo-test
+  type: mc
+  title: A test that catches a broken undo
+  lesson: testing-state
+  prompt: "`game` is a fresh tic-tac-toe game with `X` to move. Which test body would catch an `undo()` that forgets to restore whose turn it is?"
+  options:
+    - "`game.play(4); game.undo(); assertTrue(true)`"
+    - "`val before = game.toString(); game.play(4); game.undo(); assertEquals(before, game.toString()); assertEquals('X', game.toMove)`"
+    - "`game.undo(); assertEquals(game.toString(), game.toString())`"
+    - "`game.play(4); assertNotNull(game.toString())`"
+  answer: 1
+  explanation: "Arrange (remember the state), act (play then undo), assert (everything is as before). It checks the board *and* the side to move, which is the part a careless undo forgets. The other three can never fail."
+
+- id: x2-minimax-depth
+  type: predict
+  title: Counting a search
+  lesson: skill-simple-ai
+  prompt: |
+    *Race to 4*: players take turns adding 1 or 2 to a total, and whoever reaches 4 or more wins. This is minimax written compactly
+    (sometimes called negamax): the score is from the point of view of the player about to move, so a child's score is negated.
+    `visited` counts the positions looked at.
+  code: |
+    var visited = 0
+
+    fun score(total: Int, depth: Int): Int {
+        visited++
+        if (total >= 4) return -1   // the previous player reached 4: we have lost
+        if (depth == 0) return 0    // stop looking: call it even
+        return listOf(1, 2).maxOf { -score(total + it, depth - 1) }
+    }
+
+    fun main() {
+        println(score(3, 1))
+        println(score(2, 1))
+        visited = 0
+        println(score(0, 1))
+        println(visited)
+        visited = 0
+        println(score(0, 4))
+        println(visited)
+    }
+  expected: |
+    1
+    1
+    0
+    3
+    1
+    15
+  explanation: "From 3 or 2 a single step can reach 4, so depth 1 sees the win. From 0, depth 1 only sees two unfinished positions (3 visited: the root and two children), so it scores 0. Depth 4 is enough to see that moving to 1 wins; it costs 15 positions, and the count grows quickly with depth, which is why real searches are depth-limited."

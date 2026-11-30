@@ -45,7 +45,7 @@ overview:
     - concept: "Classes, data classes and invariants"
       detail: "Choosing a data class for values (positions, moves) and a class for things with state (board, game); `init` with `require`, computed properties, `private` members and overriding `toString`."
       lessons: [classes-deeper, skill-model-the-domain]
-      drills: [w2-data-copy, s2-require-range, x2-class-vs-data]
+      drills: [w2-data-copy, s2-require-range, x2-class-vs-data, p2-move-to-string]
       parts: [p1-model, p2-board]
     - concept: "Coordinates and Char arithmetic"
       detail: "Turning a square name such as \"c5\" into 0-based column and row with `c - 'a'` and `digitToInt()`, back again with `'a' + col`, and rejecting anything off the board with ranges."
@@ -55,7 +55,7 @@ overview:
     - concept: "Two-dimensional grids"
       detail: "An `Array<Array<T?>>` board: creating it with `Array(n) { arrayOfNulls(n) }`, indexing `[row][col]`, walking it with `indices` and `forEachIndexed`, and copying it without aliasing rows."
       lessons: [arrays-and-grids]
-      drills: [w2-grid-index, s2-count-in-grid, x2-grid-copy]
+      drills: [w2-grid-index, s2-count-in-grid, x2-grid-copy, p2-column-drop]
       parts: [p2-board]
     - concept: "Mutable state and history"
       detail: "A `MutableList` of moves used as a stack (`add`, `removeLast`, `lastOrNull`), read-only views, and the aliasing mistakes that mutable collections make possible."
@@ -65,7 +65,7 @@ overview:
     - concept: "Collection pipelines for move generation"
       detail: "Building the list of legal moves with `flatMap`, `mapNotNull`, `filter` and `any`/`none`, including the edge of the board and squares that are blocked."
       lessons: [collection-pipelines, skill-legal-moves]
-      drills: [w2-flatmap, s2-neighbours, x2-knight-moves, p2-rook-moves]
+      drills: [w2-flatmap, s2-neighbours, x2-knight-moves, p2-rook-moves, p2-all-moves]
       parts: [p3-game]
     - concept: "Rendering a board as text"
       detail: "`buildString`, `appendLine`, `joinToString` and `padStart` to draw a grid with row and column labels, exactly as a test expects."

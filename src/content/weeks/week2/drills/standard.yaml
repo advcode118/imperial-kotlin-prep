@@ -1,0 +1,380 @@
+- id: s2-enum-when
+  type: write
+  title: Turning with an enum
+  lesson: enums-deeper
+  prompt: "Complete `turnRight()` (a quarter turn clockwise: north → east → south → west → north) and `reverse()` (the opposite heading). Use `when (this)` with no `else` branch."
+  starter: |
+    enum class Heading(val dx: Int, val dy: Int) {
+        NORTH(0, -1), EAST(1, 0), SOUTH(0, 1), WEST(-1, 0);
+
+        fun turnRight(): Heading = TODO()
+
+        fun reverse(): Heading = TODO()
+    }
+  solution: |
+    enum class Heading(val dx: Int, val dy: Int) {
+        NORTH(0, -1), EAST(1, 0), SOUTH(0, 1), WEST(-1, 0);
+
+        fun turnRight(): Heading = when (this) {
+            NORTH -> EAST
+            EAST -> SOUTH
+            SOUTH -> WEST
+            WEST -> NORTH
+        }
+
+        fun reverse(): Heading = when (this) {
+            NORTH -> SOUTH
+            EAST -> WEST
+            SOUTH -> NORTH
+            WEST -> EAST
+        }
+    }
+  tests:
+    - { name: "north turns to east", actual: "Heading.NORTH.turnRight()", expected: "Heading.EAST" }
+    - { name: "west turns to north", actual: "Heading.WEST.turnRight()", expected: "Heading.NORTH" }
+    - { name: "south reversed", actual: "Heading.SOUTH.reverse()", expected: "Heading.NORTH" }
+    - { name: "four right turns come back", actual: "Heading.entries.all { it.turnRight().turnRight().turnRight().turnRight() == it }", expected: "true" }
+    - { name: "reverse flips the step", actual: "Heading.EAST.reverse().dx", expected: "-1" }
+  explanation: "An exhaustive `when` over the enum is checked by the compiler. `entries[(ordinal + 1) % 4]` also works but depends silently on the order of declaration."
+
+- id: s2-require-range
+  type: write
+  title: A seat that cannot be off the plan
+  lesson: classes-deeper
+  prompt: |
+    A theatre has rows 0–9, labelled `A`–`J`, and seats 0–19 in each row, numbered 1–20.
+    Complete `Seat`: the `init` block must use `require` so that a seat outside the plan cannot be created
+    (an `IllegalArgumentException`), and `label` is the row letter followed by the seat number, e.g. `Seat(0, 0).label` is `"A1"`.
+  starter: |
+    class Seat(val row: Int, val col: Int) {
+        init {
+            TODO("check the row and the column")
+        }
+
+        val label: String
+            get() = TODO()
+    }
+  solution: |
+    class Seat(val row: Int, val col: Int) {
+        init {
+            require(row in 0..9) { "row $row is not on the plan" }
+            require(col in 0..19) { "seat $col is not on the plan" }
+        }
+
+        val label: String
+            get() = "${'A' + row}${col + 1}"
+    }
+  tests:
+    - { name: "first seat", actual: "Seat(0, 0).label", expected: '"A1"' }
+    - { name: "last seat", actual: "Seat(9, 19).label", expected: '"J20"' }
+    - { name: "row too large is rejected", actual: "runCatching { Seat(10, 0) }.exceptionOrNull() is IllegalArgumentException", expected: "true" }
+    - { name: "negative seat is rejected", actual: "runCatching { Seat(0, -1) }.exceptionOrNull() is IllegalArgumentException", expected: "true" }
+  explanation: "`require(condition) { message }` throws `IllegalArgumentException` when the condition is false, so every `Seat` that exists is valid and the rest of the program never has to check again. `label` is a computed property: it has no stored value of its own."
+
+- id: s2-parse-square
+  type: write
+  title: Square name to coordinates
+  lesson: chars-and-coordinates
+  prompt: |
+    Squares on an 8×8 board are named like `c5`: a letter `a`–`h` for the column (0–7) then a digit `1`–`8` for the row (0–7).
+    Write `parseSquare(name)`, returning `Pair(col, row)`, or `null` if `name` is not exactly a valid square.
+  starter: |
+    fun parseSquare(name: String): Pair<Int, Int>? = TODO()
+  solution: |
+    fun parseSquare(name: String): Pair<Int, Int>? {
+        if (name.length != 2) return null
+        val col = name[0] - 'a'
+        val row = name[1] - '1'
+        return if (col in 0..7 && row in 0..7) Pair(col, row) else null
+    }
+  tests:
+    - { name: "a1 is the origin", actual: 'parseSquare("a1")', expected: "Pair(0, 0)" }
+    - { name: "c5", actual: 'parseSquare("c5")', expected: "Pair(2, 4)" }
+    - { name: "h8", actual: 'parseSquare("h8")', expected: "Pair(7, 7)" }
+    - { name: "column i is off the board", actual: 'parseSquare("i1")', expected: "null" }
+    - { name: "row 9 is off the board", actual: 'parseSquare("a9")', expected: "null" }
+    - { name: "row 0 is off the board", actual: 'parseSquare("a0")', expected: "null" }
+    - { name: "too long", actual: 'parseSquare("a10")', expected: "null" }
+    - { name: "empty", actual: 'parseSquare("")', expected: "null" }
+    - { name: "capital letter", actual: 'parseSquare("C5")', expected: "null" }
+  explanation: "Subtracting characters gives distances: `'c' - 'a'` is 2 and `'5' - '1'` is 4. Anything that is not a letter or digit in range lands outside `0..7`, so one range check rejects it. Check the length first so that `name[1]` cannot throw."
+
+- id: s2-square-name
+  type: fill
+  title: Coordinates back to a name
+  lesson: chars-and-coordinates
+  prompt: "Fill the blank so `squareName` turns 0-based coordinates back into names like `c5`."
+  code: |
+    fun squareName(col: Int, row: Int): String = "${'a' + col}${____}"
+
+    fun main() {
+        println(squareName(0, 0))
+        println(squareName(2, 4))
+        println(squareName(7, 7))
+    }
+  accepted: ["row + 1", "row+1", "(row + 1)", "1 + row"]
+  expectedOutput: "a1\nc5\nh8"
+  explanation: "Rows are 0-based in the program but numbered from 1 on the board, so add one. `'a' + col` is a `Char`, which the template prints as a letter."
+
+- id: s2-count-in-grid
+  type: write
+  title: Counting marks in a grid
+  lesson: arrays-and-grids
+  prompt: "Write `countOf(grid, mark)`, the number of cells in the grid equal to `mark`. Empty cells are `null`. (The tests build grids with a helper that turns `.` into `null`.)"
+  support: |
+    fun gridOf(vararg rows: String): Array<Array<Char?>> =
+        Array(rows.size) { r -> Array<Char?>(rows[r].length) { c -> rows[r][c].takeIf { it != '.' } } }
+  starter: |
+    fun countOf(grid: Array<Array<Char?>>, mark: Char): Int = TODO()
+  solution: |
+    fun countOf(grid: Array<Array<Char?>>, mark: Char): Int =
+        grid.sumOf { row -> row.count { it == mark } }
+  tests:
+    - { name: "two crosses", actual: "countOf(gridOf(\"X.O\", \".X.\", \"...\"), 'X')", expected: "2" }
+    - { name: "one nought", actual: "countOf(gridOf(\"X.O\", \".X.\", \"...\"), 'O')", expected: "1" }
+    - { name: "empty grid", actual: "countOf(gridOf(\"...\", \"...\"), 'X')", expected: "0" }
+    - { name: "no rows at all", actual: "countOf(arrayOf(), 'X')", expected: "0" }
+  explanation: "Count each row, then add the counts. Two nested `for` loops with a counter are just as good; the pipeline says the same thing in one line."
+
+- id: s2-history-stack
+  type: write
+  title: An editor with undo
+  lesson: mutable-collections
+  prompt: |
+    Complete `Editor`. `type(word)` adds a word; `text` is the words so far separated by single spaces;
+    `undo()` removes the most recent word and returns `true`, or returns `false` if there is nothing to undo.
+  starter: |
+    class Editor {
+        private val words = mutableListOf<String>()
+
+        val text: String
+            get() = TODO()
+
+        fun type(word: String) {
+            TODO()
+        }
+
+        fun undo(): Boolean = TODO()
+    }
+  solution: |
+    class Editor {
+        private val words = mutableListOf<String>()
+
+        val text: String
+            get() = words.joinToString(" ")
+
+        fun type(word: String) {
+            words.add(word)
+        }
+
+        fun undo(): Boolean = words.removeLastOrNull() != null
+    }
+  tests:
+    - { name: "typing two words", actual: 'val e = Editor(); e.type("hello"); e.type("world"); e.text', expected: '"hello world"' }
+    - { name: "undo removes the last word", actual: 'val e = Editor(); e.type("a"); e.type("b"); e.undo(); e.text', expected: '"a"' }
+    - { name: "undo with nothing typed", actual: "Editor().undo()", expected: "false" }
+    - { name: "undo reports success", actual: 'val e = Editor(); e.type("x"); e.undo()', expected: "true" }
+    - { name: "undo twice then type", actual: 'val e = Editor(); e.type("a"); e.type("b"); e.undo(); e.undo(); e.type("c"); e.text', expected: '"c"' }
+  explanation: "The list is a stack: push with `add`, pop with `removeLastOrNull`, which returns `null` instead of throwing when the list is empty. `words` stays `private`, so the only way to change it is through `type` and `undo`."
+
+- id: s2-neighbours
+  type: write
+  title: Steps that stay on the board
+  lesson: skill-legal-moves
+  prompt: |
+    Write `neighbours(col, row, size)`: the squares one step up (row − 1), down (row + 1), left (col − 1) and right (col + 1)
+    of `(col, row)`, **in that order**, leaving out any that are off a `size`×`size` board. Squares are `Pair(col, row)`.
+  starter: |
+    fun neighbours(col: Int, row: Int, size: Int): List<Pair<Int, Int>> = TODO()
+  solution: |
+    fun neighbours(col: Int, row: Int, size: Int): List<Pair<Int, Int>> =
+        listOf(0 to -1, 0 to 1, -1 to 0, 1 to 0)
+            .map { (dc, dr) -> Pair(col + dc, row + dr) }
+            .filter { (c, r) -> c in 0 until size && r in 0 until size }
+  tests:
+    - { name: "middle of a 3x3 board", actual: "neighbours(1, 1, 3)", expected: "listOf(1 to 0, 1 to 2, 0 to 1, 2 to 1)" }
+    - { name: "top-left corner", actual: "neighbours(0, 0, 3)", expected: "listOf(0 to 1, 1 to 0)" }
+    - { name: "bottom-right corner", actual: "neighbours(2, 2, 3)", expected: "listOf(2 to 1, 1 to 2)" }
+    - { name: "one-square board", actual: "neighbours(0, 0, 1)", expected: "emptyList<Pair<Int, Int>>()" }
+  explanation: "Write the directions as data, turn each into a square, then filter out the ones off the board. The same shape (directions → candidates → filter) generates moves for any piece."
+
+- id: s2-render-grid
+  type: write
+  title: A grid as text
+  lesson: strings-building-parsing
+  prompt: "Write `render(grid)`: one line per row, `.` for an empty cell, no spaces, lines separated by `\\n` and no newline at the end."
+  support: |
+    fun gridOf(vararg rows: String): Array<Array<Char?>> =
+        Array(rows.size) { r -> Array<Char?>(rows[r].length) { c -> rows[r][c].takeIf { it != '.' } } }
+  starter: |
+    fun render(grid: Array<Array<Char?>>): String = TODO()
+  solution: |
+    fun render(grid: Array<Array<Char?>>): String =
+        grid.joinToString("\n") { row -> row.joinToString("") { (it ?: '.').toString() } }
+  tests:
+    - { name: "two rows", actual: 'render(gridOf("X.O", ".X."))', expected: '"X.O\n.X."' }
+    - { name: "one empty row", actual: 'render(gridOf("..."))', expected: '"..."' }
+    - { name: "single cell", actual: 'render(gridOf("O"))', expected: '"O"' }
+    - { name: "three rows", actual: 'render(gridOf("X", "O", "X"))', expected: '"X\nO\nX"' }
+  explanation: "Two `joinToString`s: the inner one makes a line from a row, the outer one joins the lines. Because `joinToString` only puts the separator between items, there is no trailing newline to remove. `buildString` with `appendLine` would leave one at the end."
+
+- id: s2-parse-command
+  type: write
+  title: Parsing a typed command
+  lesson: strings-building-parsing
+  prompt: |
+    In a column-drop game the player types `drop N`, where N is a column from 1 to 7. Write `parseDrop(text)`, returning the **0-based** column,
+    or `null` for anything else. Spaces around the whole command are ignored; inside it there is exactly one space, and `drop` is lower case.
+  starter: |
+    fun parseDrop(text: String): Int? = TODO()
+  solution: |
+    fun parseDrop(text: String): Int? {
+        val parts = text.trim().split(" ")
+        if (parts.size != 2 || parts[0] != "drop") return null
+        val n = parts[1].toIntOrNull() ?: return null
+        return if (n in 1..7) n - 1 else null
+    }
+  tests:
+    - { name: "drop 1", actual: 'parseDrop("drop 1")', expected: "0" }
+    - { name: "drop 7", actual: 'parseDrop("drop 7")', expected: "6" }
+    - { name: "surrounding spaces", actual: 'parseDrop("  drop 4 ")', expected: "3" }
+    - { name: "column out of range", actual: 'parseDrop("drop 8")', expected: "null" }
+    - { name: "not a number", actual: 'parseDrop("drop x")', expected: "null" }
+    - { name: "missing number", actual: 'parseDrop("drop")', expected: "null" }
+    - { name: "wrong word", actual: 'parseDrop("push 3")', expected: "null" }
+    - { name: "extra word", actual: 'parseDrop("drop 3 4")', expected: "null" }
+  explanation: "Split, check the shape, convert with `toIntOrNull`, check the range. Each check returns `null` early, so the last line only runs on good input. Converting to 0-based here means the rest of the program never sees the player's numbering."
+
+- id: s2-strategy
+  type: predict
+  title: Players behind an interface
+  lesson: interfaces-and-players
+  prompt: "Two strategies are stored in one list and called the same way."
+  code: |
+    import kotlin.math.abs
+
+    interface Strategy {
+        val name: String
+        fun pick(free: List<Int>): Int
+    }
+
+    class FirstFree : Strategy {
+        override val name = "first"
+        override fun pick(free: List<Int>) = free.first()
+    }
+
+    class Centre(private val width: Int) : Strategy {
+        override val name = "centre"
+        override fun pick(free: List<Int>) = free.minBy { abs(it - width / 2) }
+    }
+
+    fun main() {
+        val free = listOf(0, 1, 5, 6)
+        val players: List<Strategy> = listOf(FirstFree(), Centre(7))
+        for (p in players) println("${p.name}: ${p.pick(free)}")
+        println(players.map { it.pick(listOf(6)) })
+    }
+  expected: |
+    first: 0
+    centre: 1
+    [6, 6]
+  explanation: "`width / 2` is 3 (integer division). Columns 1 and 5 are both two away from it, and `minBy` returns the first of equal minima, so 1. With only one free column both players must choose it."
+
+- id: s2-seeded-pick
+  type: fill
+  title: A repeatable random player
+  lesson: interfaces-and-players
+  prompt: "Fill the blank so that `replay` makes the same ten choices every time it is called with the same seed, and the program prints `true`."
+  code: |
+    import kotlin.random.Random
+
+    val free = listOf(0, 2, 3, 6)
+
+    fun replay(seed: Int): List<Int> {
+        val rng = ____
+        return List(10) { free[rng.nextInt(free.size)] }
+    }
+
+    fun main() {
+        println(replay(2026) == replay(2026))
+    }
+  accepted: ["Random(seed)", "Random(seed.toLong())", "Random(seed = seed)"]
+  expectedOutput: "true"
+  explanation: "`Random(seed)` makes a generator whose sequence depends only on the seed. `Random.Default` (or `Random` on its own) would make different choices each run, and the comparison would almost always print `false`."
+
+- id: s2-line-of-three
+  type: write
+  title: Who owns this line?
+  lesson: skill-game-over
+  prompt: "`lineOwner(cells)` is given the three cells of one tic-tac-toe line. Return the mark if all three cells hold the same mark, otherwise `null`."
+  starter: |
+    fun lineOwner(cells: List<Char?>): Char? = TODO()
+  solution: |
+    fun lineOwner(cells: List<Char?>): Char? =
+        cells.first()?.takeIf { mark -> cells.all { it == mark } }
+  tests:
+    - { name: "three crosses", actual: "lineOwner(listOf('X', 'X', 'X'))", expected: "'X'" }
+    - { name: "three noughts", actual: "lineOwner(listOf('O', 'O', 'O'))", expected: "'O'" }
+    - { name: "mixed", actual: "lineOwner(listOf('X', 'O', 'X'))", expected: "null" }
+    - { name: "all empty", actual: "lineOwner(listOf(null, null, null))", expected: "null" }
+    - { name: "two and a gap", actual: "lineOwner(listOf('X', 'X', null))", expected: "null" }
+  explanation: "Three empty cells are \"all the same\" too, which is why the first cell must be non-null before `all` is asked. `takeIf` returns the mark when the condition holds and `null` otherwise."
+
+- id: s2-apply-undo
+  type: predict
+  title: Undo with a history
+  lesson: skill-apply-undo
+  prompt: "Three piles of counters; each move takes some from one pile and is recorded."
+  code: |
+    class Piles {
+        private val piles = intArrayOf(3, 3, 3)
+        private val history = mutableListOf<Pair<Int, Int>>()
+
+        fun take(pile: Int, n: Int) {
+            piles[pile] -= n
+            history.add(pile to n)
+        }
+
+        fun undo() {
+            val (pile, n) = history.removeLast()
+            piles[pile] += n
+        }
+
+        override fun toString() = piles.joinToString(" ") + " (" + history.size + " moves)"
+    }
+
+    fun main() {
+        val p = Piles()
+        p.take(0, 2)
+        p.take(2, 1)
+        println(p)
+        p.undo()
+        println(p)
+        p.take(1, 3)
+        p.undo()
+        p.undo()
+        println(p)
+    }
+  expected: |
+    1 3 2 (2 moves)
+    1 3 3 (1 moves)
+    3 3 3 (0 moves)
+  explanation: "Each undo pops the most recent move and reverses it, so undoing every move returns to the start. The history records enough (which pile, how many) to reverse each move exactly."
+
+- id: s2-trim-indent
+  type: mc
+  title: Multi-line expected output
+  lesson: testing-state
+  prompt: "A test compares a board's `toString()` with this. What string is `expected`?"
+  code: |
+    val expected = """
+        X.
+        .O
+    """.trimIndent()
+  options:
+    - "`\"X.\\n.O\"`"
+    - "`\"\\nX.\\n.O\\n\"`"
+    - "`\"    X.\\n    .O\"`"
+    - "`\"X.\\n.O\\n\"`"
+  answer: 0
+  explanation: "`trimIndent` removes the common indentation and also drops a blank first and last line. So the result has no leading or trailing newline, which matches a `toString` built with `joinToString(\"\\n\")`."
