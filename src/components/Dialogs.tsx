@@ -73,6 +73,7 @@ export function JumpPalette({ week, onClose }: { week: Week; onClose: () => void
   const items = useMemo<Item[]>(
     () => [
       { path: paths.home(), label: 'Home', section: 'Course' },
+      { path: paths.playground(), label: 'Playground', section: 'Tools' },
       ...stopsOf(week).map((s) => ({ path: s.path, label: stopLabel(s), section: s.section })),
       ...LEVELS.map((lv) => ({
         path: `${paths.level(week.id, lv.id)}?view=list`,

@@ -24,7 +24,7 @@ function schedule<T>(job: () => Promise<T>): Promise<T> {
 export type RunState =
   | { status: 'idle' }
   | { status: 'running'; since: number }
-  | { status: 'done'; result: RunResult }
+  | { status: 'done'; result: RunResult; durationMs: number }
   | { status: 'unavailable'; reason: string }
 
 /**
@@ -36,19 +36,20 @@ export function useKotlinRunner() {
   const busy = useRef(false)
   const abort = useRef<AbortController | null>(null)
 
-  const run = useCallback(async (files: SourceFile[], mode: 'run' | 'test' = 'run') => {
+  const run = useCallback(async (files: SourceFile[], mode: 'run' | 'test' = 'run', args?: string) => {
     if (busy.current) return null
     busy.current = true
     const ctrl = new AbortController()
     abort.current = ctrl
-    setState({ status: 'running', since: Date.now() })
+    const started = Date.now()
+    setState({ status: 'running', since: started })
     try {
       const result = await schedule(() => {
         if (ctrl.signal.aborted) throw new CompilerUnavailable('cancelled')
-        return execute(files, mode, { signal: ctrl.signal })
+        return execute(files, mode, { args, signal: ctrl.signal })
       })
       if (ctrl.signal.aborted) return null
-      setState({ status: 'done', result })
+      setState({ status: 'done', result, durationMs: Math.max(0, Date.now() - started) })
       return result
     } catch (e) {
       if (ctrl.signal.aborted) return null

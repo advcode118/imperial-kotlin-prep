@@ -182,6 +182,15 @@ export function HomePage() {
         <WeekCard key={w.id} week={w} compact />
       ))}
 
+      <section className="card card-action card-compact card-playground" aria-labelledby="playground-title">
+        <div className="card-head">
+          <h2 id="playground-title">
+            <Link to={paths.playground()}>Playground</Link>
+          </h2>
+          <span className="card-sub">Write and run free-form Kotlin with presets, stdin and program arguments</span>
+        </div>
+      </section>
+
       <section aria-labelledby="roadmap-title">
         <h2 id="roadmap-title">Later in the course</h2>
         <ul className="roadmap">

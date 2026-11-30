@@ -21,6 +21,7 @@ export const drillsAt = (w: Week, level: Level): Drill[] =>
 /** Site paths (without the leading '#'). */
 export const paths = {
   home: () => '/',
+  playground: () => '/playground',
   week: (w: string) => `/week/${w}`,
   lesson: (w: string, id: string) => `/week/${w}/lesson/${id}`,
   drills: (w: string) => `/week/${w}/drills`,

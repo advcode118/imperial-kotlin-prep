@@ -223,6 +223,7 @@ export function Layout() {
   }, [here, pathname, search])
   useEffect(() => {
     if (pathname === '/') document.title = 'Kotlin PPT Prep · COMP40009'
+    else if (pathname === paths.playground()) document.title = 'Playground · Kotlin PPT Prep'
   }, [pathname])
 
   // New page: close the drawer and start at the top, unless we are resuming at a saved position.
@@ -329,7 +330,9 @@ export function Layout() {
                   <li aria-current="page">{here.kind === 'overview' ? 'Overview' : stopLabel(here)}</li>
                 </>
               ) : (
-                <li aria-current="page">{pathname === '/' ? 'Home' : 'Not found'}</li>
+                <li aria-current="page">
+                  {pathname === '/' ? 'Home' : pathname === paths.playground() ? 'Playground' : 'Not found'}
+                </li>
               )}
             </ol>
           </nav>
@@ -353,6 +356,11 @@ export function Layout() {
             <li>
               <NavLink end to="/">
                 Home
+              </NavLink>
+            </li>
+            <li>
+              <NavLink to={paths.playground()}>
+                Playground
               </NavLink>
             </li>
           </ul>

@@ -24,11 +24,13 @@ const DrillsIndexPage = page(() => import('./pages/Drills').then((m) => m.Drills
 const DrillLevelPage = page(() => import('./pages/Drills').then((m) => m.DrillLevelPage))
 const PrePptPage = page(() => import('./pages/PrePpt').then((m) => m.PrePptPage))
 const TechniquePage = page(() => import('./pages/Technique').then((m) => m.TechniquePage))
+const PlaygroundPage = page(() => import('./pages/Playground').then((m) => m.PlaygroundPage))
 const NotFoundPage = page(() => import('./pages/NotFound').then((m) => m.NotFoundPage))
 
 /** Fetch the page for the URL the site was opened on, so the first render is the real page. */
 export function preloadRoute(hash: string): Promise<unknown> {
   const path = hash.replace(/^#/, '').split('?')[0]
+  if (path === '/playground') return PlaygroundPage.preload()
   if (/^\/week\/[^/]+\/lesson\//.test(path)) return LessonPage.preload()
   if (/^\/week\/[^/]+\/drills\/./.test(path)) return DrillLevelPage.preload()
   if (/^\/week\/[^/]+\/drills\/?$/.test(path)) return DrillsIndexPage.preload()
@@ -43,6 +45,7 @@ export function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
+        <Route path="playground" element={<PlaygroundPage />} />
         <Route path="week/:weekId" element={<OverviewPage />} />
         <Route path="week/:weekId/lesson/:lessonId" element={<LessonPage />} />
         <Route path="week/:weekId/drills" element={<DrillsIndexPage />} />

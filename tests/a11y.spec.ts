@@ -6,6 +6,7 @@ import { DRILL, MIXED_RESULT, mockCompiler } from './helpers'
 // (this includes WCAG AA colour contrast).
 const ROUTES: [string, string][] = [
   ['home', '#/'],
+  ['playground', '#/playground'],
   ['overview', '#/week/week1'],
   ['lesson', '#/week/week1/lesson/strings'],
   ['lesson with test examples', '#/week/week1/lesson/testing'],
@@ -73,9 +74,12 @@ for (const scheme of ['light', 'dark'] as const) {
       await check(page)
     })
 
-    test('phone width: home and drill work view', async ({ page }) => {
+    test('phone width: home, playground and drill work view', async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 })
       await page.goto('#/')
+      await check(page)
+      await page.goto('#/playground')
+      await expect(page.locator('h1')).toBeVisible()
       await check(page)
       await page.goto(DRILL)
       await expect(page.locator('h1')).toBeVisible()

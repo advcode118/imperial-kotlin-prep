@@ -1503,6 +1503,208 @@ body.dragging {
   font-weight: 650;
   letter-spacing: 0;
 }
-.card-week + .card-week {
+.card-week + .card-week,
+.card-playground {
   margin-top: 1rem;
+}
+
+/* ---------- playground ---------- */
+
+.pg-bar {
+  gap: 0.5rem 1rem;
+}
+.pg-preset-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  flex: 1 1 14rem;
+  max-width: 28rem;
+}
+.pg-label {
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.pg-select {
+  font-family: var(--sans);
+  font-size: var(--t-sm);
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 0.28rem 0.55rem;
+  min-width: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.pg-select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.pg-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+.pg-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.pg-editor-pane {
+  border-right: 1px solid var(--rule);
+}
+.pg-pane-bar {
+  border-bottom: 1px solid var(--rule);
+  padding: 0.35rem 1rem;
+  min-height: 2.3rem;
+  flex-shrink: 0;
+}
+.pg-editor-box {
+  flex: 1 1 auto;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  height: auto;
+  min-height: 14rem;
+  resize: none;
+}
+.pg-inputs {
+  border-top: 1px solid var(--rule);
+  padding: 0.75rem 1rem 0.85rem;
+  background: var(--bg);
+  font-family: var(--sans);
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.6rem;
+  flex-shrink: 0;
+}
+.pg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.pg-field-label {
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.pg-textarea,
+.pg-input {
+  font-family: var(--mono);
+  font-size: var(--code-size);
+  background: var(--code-bg);
+  color: var(--code-fg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 0.38rem 0.55rem;
+  width: 100%;
+  min-width: 0;
+}
+.pg-textarea {
+  resize: vertical;
+  line-height: 1.45;
+  min-height: 4.2rem;
+}
+.pg-textarea:focus,
+.pg-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.pg-note,
+.pg-server-note {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: var(--t-xs);
+  line-height: 1.45;
+  color: var(--muted);
+}
+.pg-output-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.9rem 1.1rem 1.2rem;
+}
+.pg-results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+.pg-section {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  margin: 0;
+}
+.pg-stack {
+  margin-top: 0.5rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pg-status {
+  font-family: var(--sans);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 0.12rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--rule);
+  color: var(--muted);
+}
+.pg-status-good {
+  color: var(--good);
+  border-color: var(--good);
+  background: var(--good-bg);
+}
+.pg-status-bad {
+  color: var(--bad);
+  border-color: var(--bad);
+  background: var(--bad-bg);
+}
+.pg-status-warn {
+  color: var(--warn);
+  border-color: var(--warn);
+  background: var(--warn-bg);
+}
+.pg-status-running {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.pg-server-note {
+  padding: 0.55rem 1.1rem;
+  border-top: 1px solid var(--rule);
+  background: var(--bg);
+  flex-shrink: 0;
+}
+
+@media (max-width: 60rem) {
+  .pg-workbench {
+    height: auto;
+    min-height: calc(100dvh - var(--topbar));
+  }
+  .pg-panes {
+    grid-template-columns: 1fr;
+  }
+  .pg-editor-pane {
+    border-right: none;
+    border-bottom: 1px solid var(--rule);
+  }
+  .pg-editor-box {
+    min-height: 16rem;
+    height: 40vh;
+  }
+  .pg-output-body {
+    overflow-y: visible;
+    min-height: 10rem;
+  }
 }

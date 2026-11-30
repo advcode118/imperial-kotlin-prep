@@ -20,12 +20,21 @@ export interface CompilerMessage {
   severity: 'ERROR' | 'WARNING' | 'INFO'
 }
 
+export interface StackFrame {
+  className: string
+  methodName: string
+  fileName: string | null
+  lineNumber: number
+}
+
 export interface KotlinException {
   name: string
+  fullName?: string
   message: string
   /** First stack frame inside one of the submitted files, if any. */
   file?: string
   line?: number
+  stackTrace?: StackFrame[]
 }
 
 export interface JUnitResult {
@@ -78,6 +87,8 @@ export function splitStreams(text: string | null | undefined): { stdout: string;
 }
 
 interface RawFrame {
+  className?: string | null
+  methodName?: string | null
   fileName: string | null
   lineNumber: number
 }
@@ -89,20 +100,28 @@ interface RawException {
 
 function toException(raw: RawException | null | undefined, fileNames: string[]): KotlinException | null {
   if (!raw) return null
-  const frame = (raw.stackTrace ?? []).find(
-    (f) => f.fileName && fileNames.includes(f.fileName) && f.lineNumber > 0,
-  )
+  const frames: StackFrame[] = (raw.stackTrace ?? []).map((f) => ({
+    className: f.className ?? '',
+    methodName: f.methodName ?? '',
+    fileName: f.fileName ?? null,
+    lineNumber: f.lineNumber,
+  }))
+  const frame = frames.find((f) => f.fileName && fileNames.includes(f.fileName) && f.lineNumber > 0)
   return {
     name: (raw.fullName ?? 'Exception').split('.').pop()!,
+    fullName: raw.fullName ?? undefined,
     message: raw.message ?? '',
     file: frame?.fileName ?? undefined,
     line: frame?.lineNumber,
+    stackTrace: frames.length ? frames : undefined,
   }
 }
 
 export interface ExecuteOptions {
   timeoutMs?: number
   version?: string
+  /** Command-line arguments passed as the top-level `args` string. */
+  args?: string
   /** Abort the request early (the reader pressed Cancel). */
   signal?: AbortSignal
 }
@@ -114,7 +133,7 @@ export async function execute(
 ): Promise<RunResult> {
   const version = opts.version ?? KOTLIN_VERSION
   const body = JSON.stringify({
-    args: '',
+    args: opts.args ?? '',
     files: files.map((f) => ({ name: f.name, text: f.text, publicId: '' })),
     confType: mode === 'test' ? 'junit' : 'java',
   })

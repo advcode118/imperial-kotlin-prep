@@ -19,6 +19,7 @@ import { join } from 'node:path'
 import { BLANK, normalizeOutput } from '../src/lib/answers'
 import { buildHarness, HARNESS_FILE, parseHarness, SOLUTION_FILE } from '../src/lib/harness'
 import { CompilerUnavailable, execute, KOTLIN_VERSION, type RunResult, type SourceFile } from '../src/lib/kotlin'
+import { PLAYGROUND_PRESETS, PLAYGROUND_STARTER, preparePlaygroundFiles } from '../src/lib/playground'
 import { buildTestFile } from '../src/lib/preppt'
 import { allQuestions, loadWeeks, ROOT } from './load'
 
@@ -38,8 +39,9 @@ let hits = 0
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-async function run(files: SourceFile[], mode: 'run' | 'test'): Promise<RunResult> {
-  const key = createHash('sha256').update(JSON.stringify([KOTLIN_VERSION, mode, files])).digest('hex')
+async function run(files: SourceFile[], mode: 'run' | 'test', args?: string): Promise<RunResult> {
+  const keyPayload = args ? [KOTLIN_VERSION, mode, files, args] : [KOTLIN_VERSION, mode, files]
+  const key = createHash('sha256').update(JSON.stringify(keyPayload)).digest('hex')
   if (cache[key]) {
     hits++
     return cache[key]
@@ -47,7 +49,7 @@ async function run(files: SourceFile[], mode: 'run' | 'test'): Promise<RunResult
   for (let attempt = 1; ; attempt++) {
     try {
       calls++
-      const result = await execute(files, mode, { timeoutMs: 60000 })
+      const result = await execute(files, mode, { timeoutMs: 60000, args })
       // A test run that compiled but reported no tests is a server hiccup, not a result.
       if (mode === 'test' && !result.hasErrors && result.tests.length === 0) {
         throw new CompilerUnavailable('no test results returned')
@@ -206,6 +208,21 @@ for (const { id: w, content: c } of loadWeeks()) {
       return failing.length ? `tests failed: ${failing.map((t) => t.name).join('; ')}` : null
     })
   }
+}
+
+// ---- playground starter and presets ----
+const playgroundPrograms = [
+  { id: 'starter', code: PLAYGROUND_STARTER, stdin: '', args: '' },
+  ...PLAYGROUND_PRESETS.map((p) => ({ id: p.id, code: p.code, stdin: p.stdin ?? '', args: p.args ?? '' })),
+]
+for (const pg of playgroundPrograms) {
+  job(`playground: ${pg.id}`, async () => {
+    const r = await run(preparePlaygroundFiles(pg.code, pg.stdin), 'run', pg.args || undefined)
+    if (r.hasErrors) return `does not compile: ${errorsOf(r)}`
+    if (r.exception) return `threw ${r.exception.name}: ${r.exception.message}`
+    if (!r.stdout.trim()) return 'produced no stdout'
+    return null
+  })
 }
 
 const failures: string[] = []
